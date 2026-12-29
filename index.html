@@ -155,6 +155,10 @@
   <section class="cand" id="suggestBox" hidden>
     <h2>修正の提案</h2>
     <p>押すとプロンプト（タグ・文章・日本語・3案すべて）に反映されます。元の読み取りに戻したいときは「修正をリセット」。</p>
+    <div class="addrow" style="margin-top:10px;">
+      <input type="text" id="fixInput" placeholder="直したい内容を入力（例: 背景を暖色に、座らせて、タバコを持たせて）" autocomplete="off">
+      <button id="fixBtn">反映して再出力</button>
+    </div>
     <div id="suggestGroups"></div>
     <p style="margin-top:12px;"><button class="chip" id="suggestReset">修正をリセット</button></p>
   </section>
@@ -1307,6 +1311,135 @@ function applyTransform(group, addTags){
     if(!lastState.added.includes(n) && !lastState.tags.some(t=>t.name===n)) lastState.added.push(n);
   });
   renderOutput();
+  showReoutput();
+}
+function showReoutput(){
+  setStatus('修正を反映して、プロンプトとネガティブプロンプトを再出力しました。');
+  $('outPrompt').scrollIntoView({behavior:'smooth', block:'start'});
+}
+const FIX_RULES = [
+  [/暖色|夕焼け|夕方/, {removeCats:['scene']}, ['sunset','orange_sky','outdoors']],
+  [/寒色|青空/, {removeCats:['scene']}, ['blue_sky','outdoors']],
+  [/夜空|星空|夜に|夜の/, {removeCats:['scene']}, ['night_sky','starry_sky','outdoors']],
+  [/白背景/, {removeCats:['scene']}, ['white_background','simple_background']],
+  [/室内|部屋/, {removeCats:['scene']}, ['indoors']],
+  [/屋外|外に/, {removeCats:['scene']}, ['outdoors']],
+  [/海辺|ビーチ|海に/, {removeCats:['scene']}, ['beach','outdoors']],
+  [/森/, {removeCats:['scene']}, ['forest','outdoors']],
+  [/街|都市/, {removeCats:['scene']}, ['cityscape','outdoors']],
+  [/座/, {removeNames:['standing','lying','kneeling','squatting','walking','running','jumping']}, ['sitting']],
+  [/立た|立って|立ち/, {removeNames:['sitting','lying','kneeling','squatting']}, ['standing']],
+  [/寝転|寝かせ|横にな/, {removeNames:['standing','sitting','kneeling']}, ['lying']],
+  [/膝立ち/, {removeNames:['standing','sitting','lying']}, ['kneeling']],
+  [/しゃが/, {removeNames:['standing','sitting','lying']}, ['squatting']],
+  [/歩/, {removeNames:['standing','sitting','lying']}, ['walking']],
+  [/走/, {removeNames:['standing','sitting','lying']}, ['running']],
+  [/ジャンプ|跳/, {removeNames:['standing','sitting','lying']}, ['jumping']],
+  [/両手|手を上げ/, {}, ['arms_up']],
+  [/手を振/, {}, ['waving']],
+  [/笑顔|笑って/, {removeCats:['expression']}, ['smile']],
+  [/照れ|赤面/, {removeCats:['expression']}, ['blush','smile']],
+  [/真剣|真顔/, {removeCats:['expression']}, ['serious']],
+  [/無表情/, {removeCats:['expression']}, ['expressionless']],
+  [/目を閉じ|目閉じ/, {removeCats:['expression']}, ['closed_eyes','smile']],
+  [/口を開/, {}, ['open_mouth']],
+  [/全身/, {removeNames:['upper_body','close-up','cowboy_shot','portrait']}, ['full_body','looking_at_viewer']],
+  [/上半身/, {removeNames:['full_body','close-up','portrait']}, ['upper_body','looking_at_viewer']],
+  [/顔アップ|アップに|寄せ/, {removeNames:['full_body','upper_body','cowboy_shot']}, ['close-up','portrait','looking_at_viewer']],
+  [/横から|横顔/, {}, ['from_side','profile']],
+  [/後ろから|後ろ姿/, {}, ['from_behind']],
+  [/上から/, {}, ['from_above']],
+  [/下から/, {}, ['from_below']],
+  [/タバコ|煙草/, {}, ['cigarette','smoking']],
+  [/ビール/, {}, ['beer','alcohol']],
+  [/ワイン/, {}, ['wine','alcohol']],
+  [/日本酒/, {}, ['sake','alcohol']],
+  [/酒|酔/, {}, ['alcohol','drunk','blush']],
+  [/注射/, {}, ['syringe']],
+  [/錠剤|薬を|薬物/, {}, ['pill']],
+  [/血まみれ|血を|出血/, {}, ['blood','injury']],
+  [/怪我|傷を|傷つけ/, {}, ['injury']],
+  [/包帯/, {}, ['bandages']],
+  [/傷跡/, {}, ['scar']],
+  [/全裸|裸に|脱がせ/, {}, ['nude','completely_nude','uncensored']],
+  [/トップレス/, {}, ['topless','uncensored']],
+  [/下着/, {}, ['underwear']],
+  [/ビキニ/, {}, ['bikini']],
+  [/水着/, {}, ['swimsuit']],
+  [/ランジェリー/, {}, ['lingerie']],
+  [/露出/, {}, ['cleavage','midriff','bare_shoulders','navel']],
+  [/濡れ/, {}, ['wet']],
+  [/汗/, {}, ['sweat']],
+  [/涙|泣/, {}, ['tears']],
+  [/黒髪/, {removeNames:['brown_hair','blonde_hair','red_hair','pink_hair','blue_hair','green_hair','purple_hair','white_hair','grey_hair','orange_hair','aqua_hair']}, ['black_hair']],
+  [/茶髪/, {removeNames:['black_hair','blonde_hair','red_hair','pink_hair','blue_hair','green_hair','purple_hair','white_hair','grey_hair']}, ['brown_hair']],
+  [/金髪/, {removeNames:['black_hair','brown_hair','red_hair','pink_hair','blue_hair','green_hair','purple_hair','white_hair','grey_hair']}, ['blonde_hair']],
+  [/赤髪/, {removeNames:['black_hair','brown_hair','blonde_hair','pink_hair','blue_hair','green_hair','purple_hair','white_hair','grey_hair']}, ['red_hair']],
+  [/ピンク髪/, {removeNames:['black_hair','brown_hair','blonde_hair','red_hair','blue_hair','green_hair','purple_hair','white_hair','grey_hair']}, ['pink_hair']],
+  [/青髪/, {removeNames:['black_hair','brown_hair','blonde_hair','red_hair','pink_hair','green_hair','purple_hair','white_hair','grey_hair']}, ['blue_hair']],
+  [/紫髪/, {removeNames:['black_hair','brown_hair','blonde_hair','red_hair','pink_hair','blue_hair','green_hair','white_hair','grey_hair']}, ['purple_hair']],
+  [/白髪|銀髪/, {removeNames:['black_hair','brown_hair','blonde_hair','red_hair','pink_hair','blue_hair','green_hair','purple_hair','grey_hair']}, ['white_hair']],
+  [/ロング/, {removeNames:['medium_hair','short_hair','bob_cut']}, ['long_hair']],
+  [/ショート/, {removeNames:['long_hair','medium_hair']}, ['short_hair']],
+  [/ツインテール/, {}, ['twintails']],
+  [/ポニーテール/, {}, ['ponytail']],
+  [/三つ編み/, {}, ['braid']],
+  [/ボブ/, {removeNames:['long_hair','medium_hair']}, ['bob_cut']],
+  [/ドレス/, {}, ['dress']],
+  [/着物|浴衣/, {}, ['kimono']],
+  [/メイド/, {}, ['maid']],
+  [/制服/, {}, ['school_uniform']],
+  [/パーカー/, {}, ['hoodie']],
+  [/スーツ/, {}, ['suit']],
+  [/鎧|アーマー/, {}, ['armor']],
+  [/雨/, {}, ['rain']],
+  [/雪/, {}, ['snow']],
+  [/桜/, {}, ['cherry_blossoms']],
+  [/紅葉/, {}, ['autumn_leaves']],
+  [/巨乳/, {removeNames:['small_breasts','flat_chest']}, ['large_breasts']],
+  [/貧乳/, {removeNames:['large_breasts','huge_breasts']}, ['small_breasts']],
+  [/花束/, {}, ['bouquet']],
+  [/傘/, {}, ['umbrella']],
+  [/ギター/, {}, ['guitar']],
+  [/マイク/, {}, ['microphone']],
+  [/剣を|刀/, {}, ['sword']],
+  [/猫/, {}, ['cat']],
+  [/犬/, {}, ['dog']],
+];
+function applyFixText(){
+  if(!lastState) return;
+  const text = $('fixInput').value.trim();
+  if(!text) return;
+  let applied = 0;
+  FIX_RULES.forEach(([re, group, addTags])=>{
+    if(re.test(text)){ applyTransformSilent(group, addTags); applied++; }
+  });
+  if(!applied){
+    setStatus('入力から修正内容を読み取れませんでした。下のボタンから選ぶか、言い方を変えてみてください。');
+    return;
+  }
+  $('fixInput').value = '';
+  renderOutput();
+  showReoutput();
+}
+function applyTransformSilent(group, addTags){
+  const eff = lastState.effTags || [];
+  eff.forEach(t=>{
+    const hitCat = group.removeCats && group.removeCats.includes(categorize(t.name));
+    const hitName = group.removeNames && group.removeNames.includes(t.name);
+    if(hitCat || hitName){
+      if(lastState.added.includes(t.name)) lastState.added = lastState.added.filter(n=>n!==t.name);
+      else lastState.removed.add(t.name);
+    }
+  });
+  addTags.forEach(n=>{
+    lastState.removed.delete(n);
+    if(!lastState.added.includes(n) && !lastState.tags.some(t=>t.name===n)) lastState.added.push(n);
+  });
+  // 次のルールの判定用に effTags を更新
+  const removed = lastState.removed;
+  const added = lastState.added.map(n=>({name:n, max:1, count:1, weight:50}));
+  lastState.effTags = [...added, ...lastState.tags.filter(t=>!removed.has(t.name))];
 }
 function renderSuggest(){
   const wrap = $('suggestGroups');
@@ -1349,6 +1482,8 @@ function renderSuggest(){
     wrap.append(chips);
   });
 }
+$('fixBtn').addEventListener('click', applyFixText);
+$('fixInput').addEventListener('keydown', e=>{ if(e.key==='Enter') applyFixText(); });
 $('suggestReset').addEventListener('click', ()=>{
   if(!lastState) return;
   lastState.removed = new Set();
