@@ -160,14 +160,13 @@
   </details>
   <details class="fold" id="suggestBox" hidden>
     <summary>修正の提案</summary>
-    <p>複数選んで「選択した修正を反映」を押すと、プロンプト（タグ・文章・日本語・3案すべて）にまとめて反映されます。元の読み取りに戻したいときは「修正をリセット」。</p>
+    <p>候補を押すと色が付いて、プロンプト（タグ・文章・日本語・3案すべて）に即反映されます。もう一度押すと外れます。</p>
     <div class="addrow" style="margin-top:10px;">
       <input type="text" id="fixInput" placeholder="直したい内容を入力（例: 背景を暖色に、座らせて、タバコを持たせて）" autocomplete="off">
       <button id="fixBtn">反映して再出力</button>
     </div>
     <div id="suggestGroups"></div>
-    <p style="margin-top:12px;"><button class="chip" id="suggestApply">選択した修正を反映（0件）</button> <button class="chip" id="suggestReset">修正をリセット</button></p>
-  </details>
+      </details>
   <details class="fold" id="editBox" hidden>
     <summary>タグを編集（消す → 拾う → 足す）</summary>
     <p>不要なタグは押すと消えます。足したい要素は下の欄に入力すると候補が出ます（キャラ名を入れると特徴タグも足せます）。編集は全ての出力に反映されます。</p>
@@ -2549,11 +2548,8 @@ function applyTransformSilent(group, addTags){
   const added = lastState.added.map(n=>({name:n, max:1, count:1, weight:50}));
   lastState.effTags = [...added, ...lastState.tags.filter(t=>!removed.has(t.name))];
 }
-const pendingSuggest = new Map();
-function updateSuggestApplyBtn(){
-  const btn = $('suggestApply');
-  if(btn) btn.textContent = '選択した修正を反映（' + pendingSuggest.size + '件）';
-}
+const appliedSuggest = new Map();
+const openSuggestGroups = new Set();
 function renderSuggest(){
   const wrap = $('suggestGroups');
   if(!wrap || !lastState) return;
@@ -2580,45 +2576,43 @@ function renderSuggest(){
     wrap.append(chips);
   }
   SUGGEST_GROUPS.forEach(g=>{
-    const h = document.createElement('p');
-    h.style.cssText = 'margin:12px 0 6px;font-size:12.5px;color:var(--muted);';
-    h.textContent = g.title;
-    wrap.append(h);
+    const det = document.createElement('details');
+    det.className = 'seriesFold';
+    if(openSuggestGroups.has(g.title)) det.open = true;
+    det.addEventListener('toggle', ()=>{
+      if(det.open) openSuggestGroups.add(g.title); else openSuggestGroups.delete(g.title);
+    });
+    const sum = document.createElement('summary');
+    sum.textContent = g.title;
+    det.append(sum);
     const chips = document.createElement('div'); chips.className = 'chips';
     g.items.forEach(([label, addTags])=>{
       const b = document.createElement('button');
       const key = g.title + ':' + label;
-      b.className = 'chip' + (pendingSuggest.has(key) ? ' on' : '');
+      b.className = 'chip' + (appliedSuggest.has(key) ? ' on' : '');
       b.textContent = label;
       b.onclick = ()=>{
-        if(pendingSuggest.has(key)) pendingSuggest.delete(key);
-        else pendingSuggest.set(key, {group:g, addTags});
+        if(appliedSuggest.has(key)){
+          appliedSuggest.delete(key);
+          addTags.forEach(n=>{
+            if(lastState.added.includes(n)) lastState.added = lastState.added.filter(x=>x!==n);
+            if(lastState.lastChanged) lastState.lastChanged.delete(n);
+          });
+          renderOutput();
+        } else {
+          appliedSuggest.set(key, true);
+          applyTransform(g, addTags);
+        }
         b.classList.toggle('on');
-        updateSuggestApplyBtn();
       };
       chips.append(b);
     });
-    wrap.append(chips);
+    det.append(chips);
+    wrap.append(det);
   });
 }
 $('fixBtn').addEventListener('click', applyFixText);
 $('fixInput').addEventListener('keydown', e=>{ if(e.key==='Enter') applyFixText(); });
-$('suggestApply').addEventListener('click', ()=>{
-  if(!lastState || !pendingSuggest.size) return;
-  lastState.lastChanged = new Set();
-  lastState.lastRemoved = new Set();
-  pendingSuggest.forEach(({group, addTags})=> applyTransformSilent(group, addTags));
-  pendingSuggest.clear();
-  updateSuggestApplyBtn();
-  renderOutput();
-  showReoutput();
-});
-$('suggestReset').addEventListener('click', ()=>{
-  if(!lastState) return;
-  lastState.removed = new Set();
-  lastState.added = [];
-  renderOutput();
-});
 
 function renderEditChips(){
   if(!lastState) return;
