@@ -152,6 +152,12 @@
     <h2>日本語タグ <button class="copy" data-copy="jpText">コピー</button></h2>
     <textarea id="jpText" readonly></textarea>
   </section>
+  <section class="cand" id="suggestBox" hidden>
+    <h2>修正の提案</h2>
+    <p>押すとプロンプト（タグ・文章・日本語・3案すべて）に反映されます。元の読み取りに戻したいときは「修正をリセット」。</p>
+    <div id="suggestGroups"></div>
+    <p style="margin-top:12px;"><button class="chip" id="suggestReset">修正をリセット</button></p>
+  </section>
   <section class="cand" id="editBox" hidden>
     <h2>タグを編集（消す → 拾う → 足す）</h2>
     <p>不要なタグは押すと消えます。足したい要素は下の欄に入力すると候補が出ます（キャラ名を入れると特徴タグも足せます）。編集は全ての出力に反映されます。</p>
@@ -1112,6 +1118,8 @@ function renderOutput(){
   $('outPrompt').hidden = false;
   $('outJp').hidden = false;
   $('editBox').hidden = false;
+  $('suggestBox').hidden = false;
+  renderSuggest();
   $('plansBox').hidden = false;
   $('outNegative').hidden = false;
 }
@@ -1175,6 +1183,121 @@ function renderCandidates(){
     wrap.append(chips);
   });
 }
+
+
+const SUGGEST_GROUPS = [
+  { title:'背景を変える', removeCats:['scene'], items:[
+    ['暖色系（夕焼け）',['sunset','orange_sky','outdoors']],
+    ['寒色系（青空）',['blue_sky','outdoors']],
+    ['夜空・星空',['night_sky','starry_sky','outdoors']],
+    ['白背景',['white_background','simple_background']],
+    ['室内',['indoors']],
+    ['屋外',['outdoors']],
+    ['海辺',['beach','outdoors']],
+    ['森',['forest','outdoors']],
+    ['街並み',['cityscape','outdoors']],
+  ]},
+  { title:'ポーズを変える', removeNames:['standing','sitting','lying','kneeling','squatting','walking','running','jumping','arms_up','waving','sitting_on_chair','on_bed','on_stomach','on_back','on_side','seiza','wariza','crossed_legs','legs_up','bent_over','leaning_forward','leaning_back','dancing','stretching','sleeping'], items:[
+    ['立つ',['standing']],
+    ['座る',['sitting']],
+    ['寝転ぶ',['lying']],
+    ['膝立ち',['kneeling']],
+    ['しゃがむ',['squatting']],
+    ['歩く',['walking']],
+    ['走る',['running']],
+    ['ジャンプ',['jumping']],
+    ['両手を上げる',['arms_up']],
+    ['手を振る',['waving']],
+  ]},
+  { title:'表情を変える', removeCats:['expression'], items:[
+    ['笑顔',['smile']],
+    ['照れ・赤面',['blush','smile']],
+    ['真剣な顔',['serious']],
+    ['無表情',['expressionless']],
+    ['目を閉じる',['closed_eyes','smile']],
+    ['口を開ける',['open_mouth']],
+  ]},
+  { title:'構図・カメラを変える', removeNames:['full_body','upper_body','close-up','cowboy_shot','portrait','from_side','from_behind','from_above','from_below','looking_at_viewer','facing_viewer','profile','feet_out_of_frame','head_out_of_frame'], items:[
+    ['全身',['full_body','looking_at_viewer']],
+    ['上半身',['upper_body','looking_at_viewer']],
+    ['顔アップ',['close-up','portrait','looking_at_viewer']],
+    ['横から',['from_side','profile']],
+    ['後ろから',['from_behind']],
+    ['上から',['from_above']],
+    ['下から',['from_below']],
+  ]},
+  { title:'備品・小物を足す', items:[
+    ['花束',['bouquet']],['傘',['umbrella']],['本',['book']],['コーヒー',['coffee_cup']],
+    ['剣',['sword']],['ギター',['guitar']],['マイク',['microphone']],['花',['flower']],
+    ['椅子',['chair']],['窓',['window']],['ランプ',['lamp']],['観葉植物',['plant']],
+    ['猫',['cat']],['犬',['dog']],
+  ]},
+];
+const PROP_TAGS = ['bouquet','umbrella','book','coffee_cup','sword','gun','guitar','microphone','chair','table','bed','window','door','lamp','plant','cat','dog','flower','hat','glasses','ribbon','bag','phone','camera','bottle','cup','plate','food','cake','balloon','ball','toy','stuffed_toy','pillow','blanket','mirror','clock','car','bicycle','tree','rock','weapon','knife','staff','wand','shield','armor','helmet','crown','earrings','necklace','bracelet','ring','watch','scarf','gloves','socks','shoes','boots','belt','tie','bowtie','apron','uniform','dress','skirt','pants','shorts','jacket','hoodie','sweater','shirt','swimsuit','bikini','kimono','maid','school_uniform'];
+function applyTransform(group, addTags){
+  if(!lastState) return;
+  const eff = lastState.effTags || [];
+  eff.forEach(t=>{
+    const hitCat = group.removeCats && group.removeCats.includes(categorize(t.name));
+    const hitName = group.removeNames && group.removeNames.includes(t.name);
+    if(hitCat || hitName){
+      if(lastState.added.includes(t.name)) lastState.added = lastState.added.filter(n=>n!==t.name);
+      else lastState.removed.add(t.name);
+    }
+  });
+  addTags.forEach(n=>{
+    lastState.removed.delete(n);
+    if(!lastState.added.includes(n) && !lastState.tags.some(t=>t.name===n)) lastState.added.push(n);
+  });
+  renderOutput();
+}
+function renderSuggest(){
+  const wrap = $('suggestGroups');
+  if(!wrap || !lastState) return;
+  wrap.innerHTML = '';
+  // 検出された備品を消す提案（動的）
+  const props = (lastState.effTags || []).map(t=>t.name).filter(n=>PROP_TAGS.includes(n));
+  if(props.length){
+    const h = document.createElement('p');
+    h.style.cssText = 'margin:12px 0 6px;font-size:12.5px;color:var(--muted);';
+    h.textContent = '読み取れた備品・衣装を消す';
+    wrap.append(h);
+    const chips = document.createElement('div'); chips.className = 'chips';
+    [...new Set(props)].slice(0,20).forEach(n=>{
+      const b = document.createElement('button');
+      b.className = 'chip';
+      b.textContent = n + ' を消す';
+      b.onclick = ()=>{
+        if(lastState.added.includes(n)) lastState.added = lastState.added.filter(x=>x!==n);
+        else lastState.removed.add(n);
+        renderOutput();
+      };
+      chips.append(b);
+    });
+    wrap.append(chips);
+  }
+  SUGGEST_GROUPS.forEach(g=>{
+    const h = document.createElement('p');
+    h.style.cssText = 'margin:12px 0 6px;font-size:12.5px;color:var(--muted);';
+    h.textContent = g.title;
+    wrap.append(h);
+    const chips = document.createElement('div'); chips.className = 'chips';
+    g.items.forEach(([label, addTags])=>{
+      const b = document.createElement('button');
+      b.className = 'chip';
+      b.textContent = label;
+      b.onclick = ()=>applyTransform(g, addTags);
+      chips.append(b);
+    });
+    wrap.append(chips);
+  });
+}
+$('suggestReset').addEventListener('click', ()=>{
+  if(!lastState) return;
+  lastState.removed = new Set();
+  lastState.added = [];
+  renderOutput();
+});
 
 function renderEditChips(){
   if(!lastState) return;
