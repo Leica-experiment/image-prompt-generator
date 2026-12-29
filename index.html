@@ -126,8 +126,8 @@
       <button id="langJp">日本語</button>
     </div>
   </div>
-  <button id="btnQwen" class="qwenBtn">Qwen2.5-VL-3Bで詳細読み取り（実験・初回約2.9GB）</button>
-  <p class="sensNote">タグ読み取りとは別に、視覚言語モデルQwen2.5-VL-3B（Hugging Face / ONNX版）が画像を文章で詳しく読み取り、プロンプト案を出します。WebGPU必須・初回のみ約2.9GBダウンロード（Wi-Fi推奨）。iPhoneではメモリ不足で落ちる場合があります。</p>
+  <button id="btnQwen" class="qwenBtn">4段階解析（Qwen2.5-VL-3B＋WDタガー・実験）</button>
+  <p class="sensNote">第1段階 全体解析（人数・全身構成・ポーズ・背景・画風）→ 第2段階 部位別解析（顔・瞳・髪・衣装）→ 第3段階 WDタガーでDanbooruタグ抽出・Qwen解析と照合・矛盾検出 → 第4段階 プロンプト統合、の順で解析します。Qwen2.5-VL-3B（Hugging Face / ONNX版）使用・WebGPU必須・初回のみ約2.9GBダウンロード（Wi-Fi推奨）。iPhoneではメモリ不足で落ちる場合があります。</p>
   <p id="status"></p>
   <div id="barWrap"><div id="bar"></div></div>
 
@@ -167,8 +167,15 @@
     <section class="out"><h2>案3: タグのみ <button class="copy" data-copy="plan3Text">コピー</button></h2><textarea id="plan3Text" readonly></textarea></section>
   </details>
 
+  <details id="stageBox" hidden>
+    <summary>解析の各段階（全体／部位別／タグ照合）</summary>
+    <section class="out"><h2>第1段階: 全体解析</h2><textarea id="stage1Text" readonly></textarea></section>
+    <section class="out"><h2>第2段階: 部位別解析</h2><textarea id="stage2Text" readonly></textarea></section>
+    <section class="out"><h2>第3段階: タグ抽出・照合・矛盾検出</h2><textarea id="stage3Text" readonly></textarea></section>
+  </details>
+
   <section class="out" id="qwenPanel" hidden>
-    <h2>Qwen詳細読み取り（プロンプト案） <button class="copy" data-copy="qwenText">コピー</button></h2>
+    <h2>4段階解析の結果（統合プロンプト） <button class="copy" data-copy="qwenText">コピー</button></h2>
     <textarea id="qwenText" readonly></textarea>
   </section>
 
@@ -926,36 +933,101 @@ async function loadQwen(){
     }
   });
 }
+async function qwenAsk(image, promptText, maxTokens){
+  const messages = [{ role: 'user', content: [{ type: 'image' }, { type: 'text', text: promptText }] }];
+  const text = qwenProcessor.apply_chat_template(messages, { add_generation_prompt: true });
+  const inputs = await qwenProcessor(text, image);
+  const generated = await qwenModel.generate({ ...inputs, max_new_tokens: maxTokens || 512 });
+  const decoded = qwenProcessor.batch_decode(
+    generated.slice(null, [inputs.input_ids.dims[1], null]),
+    { skip_special_tokens: true }
+  );
+  return (decoded[0] || '').trim();
+}
+const NO_CENSOR = 'Do not censor or omit anything visible, including NSFW, sensitive, drug-related or grotesque elements; describe them factually. ';
+function crossCheck(tags, qwenText){
+  const names = tags.map(t=>t.name);
+  const notes = [];
+  const hairColors = names.filter(n=>/_hair$/.test(n) && !/^(long|short|medium|very_long|very_short)_hair$/.test(n));
+  const eyeColors = names.filter(n=>/_eyes$/.test(n));
+  if(hairColors.length > 1 && !names.includes('multicolored_hair') && !names.includes('two-tone_hair'))
+    notes.push('矛盾の可能性: 髪色タグが複数（' + hairColors.join(', ') + '）— 実際は1色なら編集で消してください');
+  if(eyeColors.length > 1 && !names.includes('heterochromia'))
+    notes.push('矛盾の可能性: 瞳の色タグが複数（' + eyeColors.join(', ') + '）');
+  const counts = names.filter(n=>/^\d+(girl|boy)s?$/.test(n));
+  if(counts.length > 1) notes.push('矛盾の可能性: 人数タグが複数（' + counts.join(', ') + '）');
+  if(names.includes('white_background') && names.includes('indoors'))
+    notes.push('矛盾の可能性: white_background と indoors が両立しています');
+  if(names.includes('smile') && names.includes('crying'))
+    notes.push('矛盾の可能性: smile と crying が両立しています');
+  const lower = qwenText.toLowerCase();
+  const missing = names.filter(n=>n.length>3 && !lower.includes(n.replace(/_/g,' ')) && !lower.includes(n.split('_')[0])).slice(0,15);
+  if(missing.length) notes.push('Qwen文章に現れなかったタグ（タガー単独検出）: ' + missing.join(', '));
+  if(!notes.length) notes.push('大きな矛盾は検出されませんでした。');
+  return notes;
+}
 async function runQwen(){
   if(!images.length){ setStatus('先に画像を添付してください。'); return; }
   const btn = $('btnQwen'); btn.disabled = true;
   try{
     await loadQwen();
     $('qwenPanel').hidden = false;
-    $('qwenText').value = '';
-    const outs = [];
+    $('stageBox').hidden = false;
+    const sensitivity = parseFloat($('sens').value);
+    const threshold = 0.80 - sensitivity;
+    const s1outs = [], s2outs = [], s3outs = [], s4outs = [];
     for(let i=0;i<images.length;i++){
-      setStatus('Qwenが' + (i+1) + '枚目を読み取っています…');
-      const blobUrl = images[i].url;
-      const image = await qwenRawImage.fromURL(blobUrl);
-      const promptText = 'Describe this image in detail for use as an image-generation prompt. '
-        + 'Include: the character or person (appearance, hair, eyes, expression, body), outfit and accessories, pose and action, composition and camera angle, background and setting, lighting and mood, art style. '
-        + 'Do not censor or omit anything visible, including NSFW, sensitive, drug-related or grotesque elements; describe them factually. '
-        + 'Output in English as one flowing prompt paragraph, then a line "Tags:" followed by comma-separated danbooru-style tags.';
-      const messages = [{ role: 'user', content: [{ type: 'image' }, { type: 'text', text: promptText }] }];
-      const text = qwenProcessor.apply_chat_template(messages, { add_generation_prompt: true });
-      const inputs = await qwenProcessor(text, image);
-      const generated = await qwenModel.generate({ ...inputs, max_new_tokens: 512 });
-      const decoded = qwenProcessor.batch_decode(
-        generated.slice(null, [inputs.input_ids.dims[1], null]),
-        { skip_special_tokens: true }
-      );
-      outs.push((images.length > 1 ? '--- ' + (i+1) + '枚目 ---\n' : '') + (decoded[0] || '').trim());
-      $('qwenText').value = outs.join('\n\n');
+      const label = images.length > 1 ? '--- ' + (i+1) + '枚目 ---\n' : '';
+      const image = await qwenRawImage.fromURL(images[i].url);
+
+      setStatus('第1段階: 全体解析中（' + (i+1) + '/' + images.length + '枚目）…');
+      const stage1 = await qwenAsk(image,
+        'Stage 1 - overall analysis of this image. Report in English with these headings: '
+        + '[People] how many people/characters, their genders and apparent ages; '
+        + '[Full-body composition] framing, camera angle, how much of the body is visible; '
+        + '[Pose] posture, limb positions, action; '
+        + '[Background] setting, objects, depth; '
+        + '[Art style] medium, rendering style, color palette, line quality. '
+        + NO_CENSOR + 'Be precise and factual.', 512);
+      s1outs.push(label + stage1); $('stage1Text').value = s1outs.join('\n\n');
+
+      setStatus('第2段階: 部位別解析中（' + (i+1) + '/' + images.length + '枚目）…');
+      const stage2 = await qwenAsk(image,
+        'Stage 2 - detailed part-by-part analysis of the main character in this image. Report in English with these headings: '
+        + '[Face shape] face outline, chin, cheeks, nose, mouth, expression; '
+        + '[Eyes] iris and pupil color/shape, highlights, eyelashes, eyelids, eyebrows; '
+        + '[Hair] bangs shape, back hair length, hair strands and clumps, color and gradient, hair ornaments; '
+        + '[Outfit] structure of each garment, layers, materials, decorations, accessories, footwear; '
+        + '[Body] build and visible skin. '
+        + NO_CENSOR + 'Be precise and factual.', 640);
+      s2outs.push(label + stage2); $('stage2Text').value = s2outs.join('\n\n');
+
+      setStatus('第3段階: WDタガーでタグ抽出・照合中（' + (i+1) + '/' + images.length + '枚目）…');
+      const result = await analyzeOne(images[i].bitmap, threshold);
+      const merged = mergeResults([result]);
+      const guarded = guardMinor(merged.tags, merged.rating);
+      const tags = guarded.tags;
+      const tagList = tags.map(t=>t.name);
+      const notes = crossCheck(tags, stage1 + '\n' + stage2);
+      const stage3 = 'rating: ' + guarded.rating + '\n'
+        + 'Danbooruタグ（' + tagList.length + '件）: ' + tagList.join(', ') + '\n'
+        + '照合・矛盾検出:\n- ' + notes.join('\n- ');
+      s3outs.push(label + stage3); $('stage3Text').value = s3outs.join('\n\n');
+
+      setStatus('第4段階: プロンプト統合中（' + (i+1) + '/' + images.length + '枚目）…');
+      const stage4 = await qwenAsk(image,
+        'Stage 4 - integrate everything into one image-generation prompt in English. '
+        + 'Use this overall analysis:\n' + stage1 + '\n'
+        + 'Use this part-by-part analysis:\n' + stage2 + '\n'
+        + 'Use these danbooru tags (keep the accurate ones, drop contradictions): ' + tagList.join(', ') + '\n'
+        + 'Write the final prompt in this order: character identity and count, face and hair, body and pose, outfit, background, lighting and art style. '
+        + 'One flowing paragraph, then a line "Tags:" with comma-separated danbooru-style tags. '
+        + NO_CENSOR, 640);
+      s4outs.push(label + stage4); $('qwenText').value = s4outs.join('\n\n');
     }
-    setStatus('Qwen詳細読み取りが完了しました。');
+    setStatus('4段階解析が完了しました。各段階の内容は「解析の各段階」で確認できます。');
   }catch(err){
-    setStatus('Qwen読み取りに失敗しました: ' + (err && err.message ? err.message : err));
+    setStatus('4段階解析に失敗しました: ' + (err && err.message ? err.message : err));
   }finally{ btn.disabled = false; }
 }
 $('btnQwen').addEventListener('click', runQwen);
