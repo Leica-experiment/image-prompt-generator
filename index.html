@@ -4934,7 +4934,8 @@ function renderSuggest(){
           renderOutput();
         } else {
           appliedSuggest.set(key, true);
-          applyTransform(g, addTags);
+          applyTransformSilent(g, addTags);
+          renderOutput();
         }
         b.classList.toggle('on');
       };
