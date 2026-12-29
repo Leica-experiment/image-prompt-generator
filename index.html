@@ -77,6 +77,7 @@
     #drop{min-height:240px;}
     .buttons button{font-size:16px; padding:15px 4px;}
   }
+.sensNote{font-size:12px;color:var(--muted,#9a8f85);margin:4px 2px 0;line-height:1.6;}
 </style>
 </head>
 <body>
@@ -100,26 +101,30 @@
 
   <div class="sens">
     <label for="sens">タグ感度</label>
-    <input type="range" id="sens" min="0.20" max="0.60" step="0.05" value="0.35">
-    <span id="sensVal">0.35</span>
+    <input type="range" id="sens" min="0.20" max="0.60" step="0.05" value="0.45">
+    <span id="sensVal">0.45</span>
   </div>
 
+  <p class="sensNote">感度を上げると細部まで拾ってタグが増えます（誤検出も増えます）。下げると確実な要素だけが残ってタグが減ります。迷ったら0.45のままで大丈夫です。</p>
   <p id="status"></p>
   <div id="barWrap"><div id="bar"></div></div>
 
   <section class="cand" id="candBox" hidden>
-    <h2>キャラクター候補</h2>
-    <p>モデルが拾った候補と、ぶいすぽっ！メンバーの外観マッチ候補を表示します。選ぶと <code>character:</code> 呼び出しとしてプロンプトに入ります。もう一度押すと外れます。</p>
-    <div class="chips" id="candChips"></div>
-    <details id="vspoList" style="margin-top:14px;border:none;padding:0;background:none;">
-      <summary>ぶいすぽっ！メンバーから選ぶ（全25名）</summary>
+    <h2>キャラクター判定</h2>
+    <p id="charDecided"></p>
+    <details id="vspoList" style="margin-top:10px;border:none;padding:0;background:none;">
+      <summary>判定が違うときは、ぶいすぽっ！メンバーから選び直す（全25名）</summary>
       <div class="chips" id="vspoChips" style="margin-top:10px;"></div>
     </details>
   </section>
 
   <section class="out" id="outPrompt" hidden>
-    <h2>プロンプト <button class="copy" data-copy="promptText">コピー</button></h2>
+    <h2><span id="promptTitle">プロンプト</span> <button class="copy" data-copy="promptText">コピー</button></h2>
     <textarea id="promptText" readonly></textarea>
+  </section>
+  <section class="out" id="outJp" hidden>
+    <h2>日本語タグ <button class="copy" data-copy="jpText">コピー</button></h2>
+    <textarea id="jpText" readonly></textarea>
   </section>
   <section class="out" id="outNegative" hidden>
     <h2>ネガティブプロンプト <button class="copy" data-copy="negativeText">コピー</button></h2>
@@ -601,6 +606,41 @@ function mergeCandidates(results){
   return [...map.values()].sort((a,b)=> b.max - a.max).slice(0,8);
 }
 
+
+/* ---------- 日本語タグ ---------- */
+const JP_COLOR = {black:'黒',white:'白',grey:'灰',gray:'灰',silver:'銀',blonde:'金',brown:'茶',red:'赤',pink:'ピンク',orange:'橙',yellow:'黄',green:'緑',aqua:'水',blue:'青',purple:'紫',violet:'紫',multicolored:'多色'};
+const JP_TAG = {
+'1girl':'女の子1人','1boy':'男の子1人','2girls':'女の子2人','2boys':'男の子2人','multiple_girls':'複数の女の子','multiple_boys':'複数の男の子','solo':'一人','virtual_youtuber':'VTuber',
+'long_hair':'ロングヘア','very_long_hair':'超ロングヘア','medium_hair':'ミディアムヘア','short_hair':'ショートヘア','bob_cut':'ボブカット','twintails':'ツインテール','ponytail':'ポニーテール','side_ponytail':'サイドポニー','braid':'三つ編み','twin_braids':'ツイン三つ編み','double_bun':'お団子ヘア','hair_bun':'お団子','ahoge':'アホ毛','wavy_hair':'ウェーブ髪','curly_hair':'巻き髪','straight_hair':'ストレート髪','messy_hair':'乱れ髪','hair_between_eyes':'目にかかる前髪','bangs':'前髪','blunt_bangs':'ぱっつん前髪','swept_bangs':'流し前髪','parted_bangs':'分け前髪','hair_over_one_eye':'片目隠れ','two-tone_hair':'ツートン髪','split-color_hair':'左右色違い髪','gradient_hair':'グラデーション髪','streaked_hair':'メッシュ髪','two_side_up':'ツーサイドアップ','low_twintails':'低めツインテール','high_ponytail':'高めポニーテール','side_tail':'サイドテール','hime_cut':'姫カット','drill_hair':'ドリル髪','twin_drills':'ツインドリル','hair_intakes':'インテーク髪','sidelocks':'横髪','hair_flaps':'はね髪',
+'heterochromia':'オッドアイ','mole':'ほくろ','mole_under_eye':'目の下のほくろ','mole_under_mouth':'口元のほくろ','facial_mark':'顔のマーク','fangs':'牙','fang':'牙','pointy_ears':'尖った耳','elf':'エルフ','demon_girl':'悪魔娘','demon_horns':'悪魔の角','horns':'角','demon_wings':'悪魔の翼','wings':'翼','angel_wings':'天使の翼','halo':'天使の輪','cat_ears':'猫耳','cat_tail':'猫しっぽ','dog_ears':'犬耳','bunny_ears':'うさ耳','fox_ears':'狐耳','animal_ears':'獣耳','tail':'しっぽ','demon_tail':'悪魔のしっぽ','dragon_horns':'龍の角','dragon_tail':'龍のしっぽ','maid':'メイド','witch':'魔女','vampire':'吸血鬼','cat_girl':'猫娘','bunny_girl':'バニーガール','school_uniform':'制服','serafuku':'セーラー服','sailor_collar':'セーラー襟',
+'smile':'笑顔','open_mouth':'開いた口','closed_mouth':'閉じた口','blush':'赤面','looking_at_viewer':'こちらを見ている','closed_eyes':'閉じた目','one_eye_closed':'ウインク','wink':'ウインク','tears':'涙','crying':'泣いている','angry':'怒り','serious':'真剣な表情','expressionless':'無表情','surprised':'驚き','embarrassed':'照れ','grin':'にやり笑い','smirk':'不敵な笑み','tongue_out':'舌出し','fang_out':'牙見せ','parted_lips':'開いた唇','sleepy':'眠そう','happy':'嬉しそう','sad':'悲しそう','shy':'恥ずかしそう','laughing':'笑っている','pout':'むくれ顔','drooling':'よだれ','sweat':'汗','heart':'ハート','sparkle':'キラキラ',
+'breasts':'胸','large_breasts':'巨乳','medium_breasts':'中くらいの胸','small_breasts':'小さめの胸','flat_chest':'平らな胸','cleavage':'谷間','navel':'へそ','midriff':'腹出し','bare_shoulders':'肩出し','off_shoulder':'オフショルダー','collared_shirt':'襟付きシャツ','shirt':'シャツ','white_shirt':'白シャツ','t-shirt':'Tシャツ','sweater':'セーター','cardigan':'カーディガン','hoodie':'パーカー','jacket':'ジャケット','open_jacket':'開いたジャケット','coat':'コート','dress':'ドレス','skirt':'スカート','miniskirt':'ミニスカート','pleated_skirt':'プリーツスカート','plaid_skirt':'チェック柄スカート','shorts':'ショートパンツ','short_shorts':'短いショートパンツ','pants':'パンツ','jeans':'ジーンズ','crop_top':'クロップトップ','tank_top':'タンクトップ','camisole':'キャミソール','bikini':'ビキニ','swimsuit':'水着','school_swimsuit':'スクール水着','one-piece_swimsuit':'ワンピース水着','underwear':'下着','bra':'ブラジャー','panties':'パンティ','thighhighs':'ニーソックス','kneehighs':'ハイソックス','socks':'靴下','pantyhose':'パンスト','shoes':'靴','sneakers':'スニーカー','boots':'ブーツ','loafers':'ローファー','heels':'ヒール','high_heels':'ハイヒール','barefoot':'裸足','gloves':'手袋','hat':'帽子','cap':'キャップ','beret':'ベレー帽','hood':'フード','hood_up':'フードをかぶっている','ribbon':'リボン','hair_bow':'髪リボン','bowtie':'蝶ネクタイ','necktie':'ネクタイ','choker':'チョーカー','necklace':'ネックレス','earrings':'ピアス','glasses':'眼鏡','sunglasses':'サングラス','eyepatch':'眼帯','hair_ornament':'髪飾り','hairclip':'ヘアピン','headphones':'ヘッドホン','headphones_around_neck':'首掛けヘッドホン','belt':'ベルト','thigh_strap':'太ももストラップ','garter_straps':'ガーターストラップ','frills':'フリル','lace':'レース','apron':'エプロン','kimono':'着物','yukata':'浴衣','armor':'鎧','uniform':'制服','gym_uniform':'体操服','maid_headdress':'メイドカチューシャ','headband':'カチューシャ','hairband':'カチューシャ','goggles':'ゴーグル','mask':'マスク','scarf':'マフラー','long_sleeves':'長袖','short_sleeves':'半袖','sleeveless':'ノースリーブ','sleeves_past_wrists':'萌え袖','detached_sleeves':'付け袖','puffy_sleeves':'パフスリーブ','wide_sleeves':'広い袖',
+'standing':'立っている','sitting':'座っている','lying':'横になっている','kneeling':'膝立ち','walking':'歩いている','running':'走っている','jumping':'跳んでいる','dancing':'踊っている','arms_up':'両腕上げ','arm_up':'片腕上げ','hands_up':'両手上げ','peace_sign':'ピース','v':'ピース','waving':'手を振っている','holding':'持っている','holding_weapon':'武器を持っている','sword':'剣','gun':'銃','handgun':'拳銃','rifle':'ライフル','from_side':'横から','from_behind':'後ろから','from_above':'上から','from_below':'下から','full_body':'全身','upper_body':'上半身','cowboy_shot':'膝上ショット','portrait':'ポートレート','close-up':'クローズアップ','face':'顔','profile':'横顔','looking_back':'振り返り','looking_away':'目を逸らしている','looking_down':'見下ろしている','looking_up':'見上げている','head_tilt':'首かしげ','leaning_forward':'前かがみ','crossed_legs':'脚組み','legs_apart':'脚を開いている','spread_legs':'開脚','on_back':'仰向け','on_stomach':'うつ伏せ','on_side':'横向き','all_fours':'四つん這い','squatting':'しゃがんでいる','stretching':'伸びをしている',
+'white_background':'白背景','simple_background':'シンプルな背景','transparent_background':'透明背景','indoors':'室内','outdoors':'屋外','bedroom':'寝室','classroom':'教室','school':'学校','beach':'海辺','ocean':'海','sea':'海','sky':'空','cloudy_sky':'曇り空','blue_sky':'青空','night':'夜','night_sky':'夜空','sunset':'夕焼け','city':'街','street':'通り','forest':'森','garden':'庭','park':'公園','cafe':'カフェ','bar':'バー','stage':'ステージ','on_bed':'ベッドの上','bed':'ベッド','chair':'椅子','window':'窓','door':'ドア','tree':'木','flower':'花','flowers':'花々','cherry_blossoms':'桜','snow':'雪','rain':'雨','water':'水','pool':'プール','bath':'風呂','kitchen':'台所','library':'図書館','office':'オフィス','ruins':'遺跡','castle':'城','mountain':'山','river':'川','lake':'湖','sunlight':'日光','moonlight':'月明かり','backlighting':'逆光','shadow':'影','dark':'暗い','glowing':'発光','neon_lights':'ネオンの光','candlelight':'蝋燭の明かり','starry_sky':'星空','full_moon':'満月','moon':'月','sun':'太陽','cloud':'雲','rainbow':'虹',
+'anime':'アニメ','realistic':'実写風','photorealistic':'写真風','3d':'3D','chibi':'ちびキャラ','monochrome':'モノクロ','greyscale':'グレースケール','sketch':'スケッチ','watercolor':'水彩','pixel_art':'ドット絵','official_art':'公式絵',
+'blood':'血','guro':'グロ','wound':'傷','injury':'怪我','corpse':'死体','torture':'拷問','intestines':'内臓','amputee':'切断','scar':'傷跡','bandages':'包帯','bruise':'痣',
+'nude':'裸','naked':'裸','topless':'トップレス','bottomless':'ボトムレス','nipples':'乳首','sex':'性行為','censored':'検閲あり','uncensored':'無修正','mosaic_censoring':'モザイク','bar_censor':'黒線検閲','torn_clothes':'破れた服','wet_clothes':'濡れた服','see-through':'透けている','transparent':'透明','dark_skin':'褐色肌','tan':'日焼け肌','pale_skin':'色白肌','tattoo':'タトゥー','piercing':'ピアス','nail_polish':'マニキュア','black_nails':'黒い爪','red_nails':'赤い爪','makeup':'メイク','lipstick':'口紅','eyeshadow':'アイシャドウ',
+'food':'食べ物','drink':'飲み物','cup':'カップ','book':'本','phone':'スマホ','cellphone':'スマホ','smartphone':'スマホ','computer':'パソコン','guitar':'ギター','microphone':'マイク','camera':'カメラ','bag':'バッグ','backpack':'リュック','umbrella':'傘','balloon':'風船','gift':'プレゼント','cake':'ケーキ','cat':'猫','dog':'犬','bird':'鳥','rabbit':'うさぎ','stuffed_animal':'ぬいぐるみ','teddy_bear':'テディベア','weapon':'武器','shield':'盾','staff':'杖','wand':'魔法の杖','key':'鍵','clock':'時計','mirror':'鏡','candle':'蝋燭','lamp':'ランプ','lantern':'ランタン','bottle':'ボトル','glass':'グラス','plate':'皿','fork':'フォーク','knife':'ナイフ','spoon':'スプーン','chopsticks':'箸','bowl':'丼','pillow':'枕','blanket':'毛布','towel':'タオル','soap_bubbles':'シャボン玉','bubble':'泡','smoke':'煙','fire':'炎','flame':'炎','ice':'氷','lightning':'雷','electricity':'電気','magic':'魔法','sparkles':'キラキラ','petals':'花びら','leaves':'葉','grass':'草','sand':'砂','rock':'岩','stone':'石','wood':'木材','metal':'金属','gold':'金','silver':'銀','gem':'宝石','crystal':'水晶','pearl':'真珠','diamond':'ダイヤモンド',
+};
+const JP_RATING = {general:'全年齢', sensitive:'やや際どい', questionable:'際どい', explicit:'露骨'};
+function jpTag(name){
+  if(JP_TAG[name]) return JP_TAG[name];
+  const m = name.match(/^([a-z]+)_(hair|eyes|dress|skirt|shirt|jacket|hoodie|sweater|ribbon|bow|hat|shoes|socks|thighhighs|pantyhose|gloves|bikini|swimsuit|choker|necklace|earrings|nails|theme|background|shorts|footwear|pants|boots|sneakers|coat|uniform|apron|scarf|belt)$/);
+  if(m && JP_COLOR[m[1]]){
+    const item = {hair:'髪',eyes:'の瞳',dress:'ドレス',skirt:'スカート',shirt:'シャツ',jacket:'ジャケット',hoodie:'パーカー',sweater:'セーター',ribbon:'リボン',bow:'リボン',hat:'帽子',shoes:'靴',socks:'靴下',thighhighs:'ニーソックス',pantyhose:'パンスト',gloves:'手袋',bikini:'ビキニ',swimsuit:'水着',choker:'チョーカー',necklace:'ネックレス',earrings:'ピアス',nails:'爪',theme:'基調',background:'背景',shorts:'ショートパンツ',footwear:'靴',pants:'パンツ',boots:'ブーツ',sneakers:'スニーカー',coat:'コート',uniform:'制服',apron:'エプロン',scarf:'マフラー',belt:'ベルト'}[m[2]];
+    return JP_COLOR[m[1]] + item;
+  }
+  return name.replace(/_/g,' ');
+}
+function buildJpTags(tags, rating, selected=[]){
+  const selNames = selected.map(n=>{
+    const m = VSPO.find(v=>v.tag===n);
+    return m ? m.ja + '（ぶいすぽっ！）' : n;
+  });
+  const names = tags.filter(t=>!selected.includes(t.name)).slice(0,50).map(t=>jpTag(t.name));
+  return [...selNames, '判定: ' + (JP_RATING[rating.name] || rating.name), ...names].join('、');
+}
+
 function renderOutput(){
   if(!lastState) return;
   const {tags, rating, mode, selected} = lastState;
@@ -608,34 +648,29 @@ function renderOutput(){
   const extra = sel.filter(n=>!tags.some(t=>t.name===n))
     .map(n=>({name:n, character:true, max:1, count:1, weight:99}));
   const effTags = [...extra, ...tags];
+  $('promptTitle').textContent = mode === 'tag' ? 'プロンプト（タグ形式）' : 'プロンプト（文章形式）';
   $('promptText').value = mode === 'tag'
     ? buildTagPrompt(effTags, rating, sel)
     : buildSentencePrompt(effTags, rating, sel);
+  $('jpText').value = buildJpTags(effTags, rating, sel);
   $('negativeText').value = buildNegative(effTags, rating);
   $('outPrompt').hidden = false;
+  $('outJp').hidden = false;
   $('outNegative').hidden = false;
 }
 
 function renderCandidates(){
-  const box = $('candBox'), chips = $('candChips');
-  chips.innerHTML = '';
+  const box = $('candBox');
   if(!lastState){ box.hidden = true; return; }
   box.hidden = false;
-  lastState.candidates.forEach(c=>{
-    const b = document.createElement('button');
-    b.className = 'chip' + (lastState.selected.has(c.name) ? ' on' : '');
-    b.textContent = c.label || c.name;
-    const pct = document.createElement('b');
-    pct.textContent = Math.round(c.max*100) + '%' + (c.count>1 ? ' ×' + c.count + '枚' : '');
-    b.append(pct);
-    b.onclick = ()=>{
-      if(lastState.selected.has(c.name)) lastState.selected.delete(c.name);
-      else lastState.selected.add(c.name);
-      renderCandidates();
-      renderOutput();
-    };
-    chips.append(b);
-  });
+  const sel = [...lastState.selected];
+  const labelOf = n => {
+    const m = VSPO.find(v=>v.tag===n);
+    return m ? m.ja + '（ぶいすぽっ！）' : n;
+  };
+  $('charDecided').textContent = sel.length
+    ? 'このキャラクターとして生成します: ' + sel.map(labelOf).join('、')
+    : 'キャラクターは特定できませんでした（オリジナルとして生成します）。';
   const vchips = $('vspoChips');
   vchips.innerHTML = '';
   VSPO.forEach(m=>{
@@ -643,8 +678,10 @@ function renderCandidates(){
     b.className = 'chip' + (lastState.selected.has(m.tag) ? ' on' : '');
     b.textContent = m.ja;
     b.onclick = ()=>{
-      if(lastState.selected.has(m.tag)) lastState.selected.delete(m.tag);
-      else lastState.selected.add(m.tag);
+      lastState.manualChar = true;
+      const was = lastState.selected.has(m.tag);
+      lastState.selected.clear();
+      if(!was) lastState.selected.add(m.tag);
       renderCandidates();
       renderOutput();
     };
@@ -657,8 +694,10 @@ async function generate(mode){
   if(!images.length){ setStatus('先に画像を添付してください。'); return; }
   busy = true;
   $('btnTag').disabled = true; $('btnSentence').disabled = true;
+  $('outPrompt').hidden = true; $('outJp').hidden = true; $('outNegative').hidden = true;
+  setStatus(mode === 'tag' ? 'タグ形式で生成しています…' : '文章形式で生成しています…');
   try{
-    const threshold = Number($('sens').value);
+    const threshold = Math.round((0.80 - Number($('sens').value)) * 100) / 100; // 感度が高いほど閾値を下げて多く拾う
     const results = [];
     for(let i=0;i<images.length;i++){
       const im = images[i];
@@ -678,9 +717,16 @@ async function generate(mode){
     tags = guarded.tags; rating = guarded.rating;
 
     const candidates = [...mergeCandidates(results), ...matchVspo(tags)];
-    const selected = new Set(candidates.filter(c=>!c.vspo && c.max>=0.75).map(c=>c.name));
-    // モード切替で再生成した場合は、ユーザーが選んだ候補を引き継ぐ
-    if(lastState && lastState.results[0] === results[0]) lastState.selected.forEach(n=>selected.add(n));
+    // キャラクターは自動で1人に確定する
+    const modelTop = candidates.find(c=>!c.vspo);
+    const vspoTop = candidates.find(c=>c.vspo);
+    const selected = new Set();
+    if(modelTop && modelTop.max >= 0.50) selected.add(modelTop.name);
+    else if(vspoTop && vspoTop.max >= 0.32) selected.add(vspoTop.name);
+    // 同じ画像でモード切替した場合は、選び直したキャラを引き継ぐ
+    if(lastState && lastState.results[0] === results[0] && lastState.manualChar){
+      selected.clear(); lastState.selected.forEach(n=>selected.add(n));
+    }
     lastState = { tags, rating, mode, results, candidates, selected };
     renderCandidates();
     renderOutput();
@@ -720,7 +766,7 @@ async function generate(mode){
       body.append(div);
     });
     $('detailBox').hidden = false;
-    setStatus('生成しました。' + (guarded.guarded ? '（未成年を示す要素と性的要素が重なったため、性的タグは除外しています）' : ''));
+    setStatus((mode === 'tag' ? 'タグ形式で生成しました。' : '文章形式で生成しました。') + (guarded.guarded ? '（未成年を示す要素と性的要素が重なったため、性的タグは除外しています）' : ''));
     $('outPrompt').scrollIntoView({behavior:'smooth', block:'start'});
   }catch(e){
     console.error(e);
