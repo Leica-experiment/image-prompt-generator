@@ -1093,7 +1093,7 @@ function buildJpTags(tags, rating, selected=[]){
 
 function renderOutput(){
   if(!lastState) return;
-  const {tags, rating, mode, selected} = lastState;
+  const {tags, mode, selected} = lastState;
   const sel = [...selected];
   const removed = lastState.removed || new Set();
   const added = (lastState.added || []).map(n=>({name:n, max:1, count:1, weight:50}));
@@ -1101,6 +1101,9 @@ function renderOutput(){
     .map(n=>({name:n, character:true, max:1, count:1, weight:99}));
   const effTags = [...extra, ...added, ...tags.filter(t=>!removed.has(t.name))];
   lastState.effTags = effTags;
+  // 修正で露出系を足したら判定も連動させる（ネガティブとの矛盾防止）
+  const EXPLICIT_TAGS = ['nude','completely_nude','topless','bottomless','sex','penis','pussy','nipples'];
+  const rating = EXPLICIT_TAGS.some(n=>effTags.some(t=>t.name===n)) ? 'explicit' : lastState.rating;
   $('promptTitle').textContent = mode === 'tag'
     ? 'プロンプト（タグ形式・' + (tagLang === 'jp' ? '日本語' : '英語') + '）'
     : 'プロンプト（文章形式）';
@@ -1231,6 +1234,60 @@ const SUGGEST_GROUPS = [
     ['剣',['sword']],['ギター',['guitar']],['マイク',['microphone']],['花',['flower']],
     ['椅子',['chair']],['窓',['window']],['ランプ',['lamp']],['観葉植物',['plant']],
     ['猫',['cat']],['犬',['dog']],
+  ]},
+  { title:'髪色を変える', removeNames:['black_hair','brown_hair','blonde_hair','red_hair','pink_hair','blue_hair','green_hair','purple_hair','white_hair','grey_hair','orange_hair','aqua_hair','multicolored_hair','gradient_hair','streaked_hair','two-tone_hair'], items:[
+    ['黒髪',['black_hair']],['茶髪',['brown_hair']],['金髪',['blonde_hair']],['赤髪',['red_hair']],
+    ['ピンク髪',['pink_hair']],['青髪',['blue_hair']],['緑髪',['green_hair']],['紫髪',['purple_hair']],
+    ['白髪',['white_hair']],['灰髪',['grey_hair']],['橙髪',['orange_hair']],['水色髪',['aqua_hair']],
+  ]},
+  { title:'髪型を変える', removeNames:['long_hair','medium_hair','short_hair','twintails','ponytail','braid','twin_braids','bob_cut','hime_cut','drill_hair','twin_drills','side_ponytail','double_bun','hair_bun','two_side_up','low_twintails','high_ponytail'], items:[
+    ['ロング',['long_hair']],['ミディアム',['medium_hair']],['ショート',['short_hair']],
+    ['ツインテール',['twintails']],['ポニーテール',['ponytail']],['三つ編み',['braid']],
+    ['おさげ',['twin_braids']],['ボブ',['bob_cut']],['姫カット',['hime_cut']],
+    ['ドリル',['drill_hair']],['お団子',['double_bun']],['サイドポニー',['side_ponytail']],
+  ]},
+  { title:'瞳の色を変える', removeNames:['blue_eyes','red_eyes','green_eyes','purple_eyes','pink_eyes','yellow_eyes','brown_eyes','aqua_eyes','grey_eyes','orange_eyes','black_eyes','heterochromia'], items:[
+    ['青い瞳',['blue_eyes']],['赤い瞳',['red_eyes']],['緑の瞳',['green_eyes']],['紫の瞳',['purple_eyes']],
+    ['ピンクの瞳',['pink_eyes']],['黄色い瞳',['yellow_eyes']],['茶色い瞳',['brown_eyes']],
+    ['水色の瞳',['aqua_eyes']],['灰色の瞳',['grey_eyes']],['オッドアイ',['heterochromia']],
+  ]},
+  { title:'服装を変える', items:[
+    ['ドレス',['dress']],['着物',['kimono']],['メイド服',['maid']],['制服',['school_uniform']],
+    ['水着',['swimsuit']],['ビキニ',['bikini']],['ランジェリー',['lingerie']],['パーカー',['hoodie']],
+    ['スーツ',['suit']],['鎧',['armor']],['下着姿',['underwear']],['全裸',['nude','completely_nude','uncensored']],
+  ]},
+  { title:'露出・センシティブ調整（検閲なし）', items:[
+    ['露出を増やす',['cleavage','midriff','bare_shoulders','navel']],
+    ['トップレス',['topless','uncensored']],
+    ['ボトムレス',['bottomless','uncensored']],
+    ['全裸・無修正',['nude','completely_nude','uncensored']],
+    ['濡れ・汗',['wet','sweat']],
+    ['涙',['tears']],
+  ]},
+  { title:'タバコ・酒・ドラッグ系（検閲なし）', items:[
+    ['タバコ',['cigarette']],['喫煙',['smoking','cigarette']],
+    ['ビール',['beer','alcohol']],['ワイン',['wine','alcohol']],['日本酒',['sake','alcohol']],
+    ['酔っている',['drunk','blush']],['注射器',['syringe']],['錠剤',['pill']],
+  ]},
+  { title:'グロ・傷系（検閲なし）', items:[
+    ['血',['blood']],['怪我',['injury']],['包帯',['bandages']],
+    ['傷跡',['scar']],['あざ',['bruise']],['血まみれ',['blood','injury']],
+  ]},
+  { title:'画風を変える', removeNames:['realistic','photorealistic','sketch','chibi','pixelated'], items:[
+    ['アニメ風',[]],['写実的',['realistic']],['写真風',['photorealistic']],
+    ['スケッチ',['sketch']],['ちびキャラ',['chibi']],['ドット絵風',['pixelated']],
+  ]},
+  { title:'光・時間・天気を変える', items:[
+    ['昼',['day','blue_sky']],['夕方',['sunset','orange_sky']],['夜',['night','night_sky']],
+    ['逆光',['backlighting']],['雨',['rain']],['雪',['snow']],
+    ['桜',['cherry_blossoms']],['紅葉',['autumn_leaves']],
+  ]},
+  { title:'体型を変える', removeNames:['large_breasts','small_breasts','medium_breasts','huge_breasts','flat_chest','muscular','petite','tall'], items:[
+    ['巨乳',['large_breasts']],['貧乳',['small_breasts']],['筋肉質',['muscular']],['高身長',['tall']],
+  ]},
+  { title:'人数を変える', removeNames:['solo','1girl','2girls','1boy','2boys','multiple_girls','multiple_boys','1girl','1other'], items:[
+    ['女の子1人',['1girl','solo']],['女の子2人',['2girls']],['男の子1人',['1boy','solo']],
+    ['複数人',['multiple_girls']],
   ]},
 ];
 const PROP_TAGS = ['bouquet','umbrella','book','coffee_cup','sword','gun','guitar','microphone','chair','table','bed','window','door','lamp','plant','cat','dog','flower','hat','glasses','ribbon','bag','phone','camera','bottle','cup','plate','food','cake','balloon','ball','toy','stuffed_toy','pillow','blanket','mirror','clock','car','bicycle','tree','rock','weapon','knife','staff','wand','shield','armor','helmet','crown','earrings','necklace','bracelet','ring','watch','scarf','gloves','socks','shoes','boots','belt','tie','bowtie','apron','uniform','dress','skirt','pants','shorts','jacket','hoodie','sweater','shirt','swimsuit','bikini','kimono','maid','school_uniform'];
