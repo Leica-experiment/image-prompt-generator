@@ -92,6 +92,7 @@
   details.fold textarea{margin-top:10px;width:100%;min-height:150px;resize:vertical;border:1px solid var(--border);border-radius:10px;background:#1e1c19;color:var(--text);padding:12px;font-size:16px;line-height:1.6;font-family:inherit;box-sizing:border-box;}
   .hlView{margin-top:10px;border:1px solid var(--border);border-radius:10px;background:#1e1c19;padding:12px;font-size:15px;line-height:1.7;white-space:pre-wrap;word-break:break-word;}
   .hlView .chg{color:#e06c5a;font-weight:700;}
+  .hlView .chgB{color:#5b8dd9;font-weight:700;}
   .hlNote{color:var(--muted);font-size:12px;margin-top:6px;}
   details.seriesFold{margin-top:10px;background:var(--panel2);border:1px solid var(--border);border-radius:12px;padding:10px 12px;}
   details.seriesFold>summary{font-size:13.5px;font-weight:700;cursor:pointer;list-style:none;display:flex;justify-content:space-between;}
@@ -110,7 +111,7 @@
 <body>
 <main>
   <h1>画像→プロンプト生成</h1>
-  <p class="sub">画像を読み込んで、プロンプトとネガティブプロンプトを生成します。文章形式はPixAI Tsubaki.2の公式（キャラクター呼び出し＋外観＋場面＋姿勢・動作＋撮影美学）に沿って組み立てます。キャラクター・人物・NSFW・グロテスク系の要素にも対応しています。</p>
+  <p class="sub">画像を読み込んで、プロンプトとネガティブプロンプトを生成します。</p>
 
   <div id="drop" role="button" aria-label="画像を添付">
     <div id="dropHint">
@@ -126,13 +127,6 @@
     <button id="btnSentence">文章で生成</button>
   </div>
 
-  <div class="sens">
-    <label for="sens">タグ感度</label>
-    <input type="range" id="sens" min="0.20" max="0.80" step="0.05" value="0.80">
-    <span id="sensVal">0.80</span>
-  </div>
-
-  <p class="sensNote">既定は最大（0.80）で、読み取れるタグを最大限出力します。下げると確実な要素だけが残ってタグが減ります。</p>
   <div class="langRow">
     <span>タグ出力の言語</span>
     <div class="langToggle" role="group" aria-label="タグ出力の言語">
@@ -145,7 +139,7 @@
 
   <details class="fold" id="outPrompt" hidden open>
     <summary><span id="promptTitle">プロンプト</span> <button class="copy" data-copy="promptText">コピー</button></summary>
-    <div class="hlView" id="promptView"></div><p class="hlNote" id="removedView"></p><p class="hlNote">赤字＝修正・キャラ選択で追加／変更された部分</p><textarea id="promptText" readonly></textarea>
+    <div class="hlView" id="promptView"></div><p class="hlNote" id="removedView"></p><p class="hlNote">赤字＝キャラクター選択で追加された部分／青字＝修正の提案で変更された部分</p><textarea id="promptText" readonly></textarea>
   </details>
   <details class="fold" id="outNegative" hidden open>
     <summary>ネガティブプロンプト <button class="copy" data-copy="negativeText">コピー</button></summary>
@@ -263,7 +257,6 @@ window.addEventListener('paste', e=>{
   const files=[...(e.clipboardData?.files||[])];
   if(files.length) addFiles(files);
 });
-$('sens').addEventListener('input', e=> $('sensVal').textContent = Number(e.target.value).toFixed(2));
 
 document.querySelectorAll('.copy').forEach(btn=>{
   btn.addEventListener('click', async (e)=>{ e.preventDefault(); e.stopPropagation();
@@ -1486,16 +1479,42 @@ function buildJpTags(tags, rating, selected=[]){
 }
 
 
-function highlightInto(el, text, changedNames){
+function buildJpSentence(tags, rating, selected){
+  const sel = selected || [];
+  const selNames = sel.map(n=>{
+    const m = PROFILES.find(v=>v.tag===n);
+    return m ? profileLabel(m) : n;
+  });
+  const names = tags.filter(t=>!sel.includes(t.name)).map(t=>t.name);
+  const byCat = c => names.filter(n=>categorize(n)===c).slice(0,14).map(jpTag);
+  const parts = [];
+  if(selNames.length) parts.push(selNames.join('、') + 'のイラスト。');
+  const hair = byCat('hair'), eyes = byCat('eyes'), expr = byCat('expression');
+  const outfit = [...byCat('outfit'), ...byCat('accessory')].slice(0,16);
+  const pose = [...byCat('pose'), ...byCat('composition')].slice(0,10);
+  const scene = [...byCat('scene'), ...byCat('lighting')].slice(0,10);
+  const feat = [...byCat('feature'), ...byCat('body')].slice(0,12);
+  if(hair.length) parts.push('髪は' + hair.join('、') + '。');
+  if(eyes.length) parts.push('瞳は' + eyes.join('、') + '。');
+  if(feat.length) parts.push('特徴は' + feat.join('、') + '。');
+  if(expr.length) parts.push('表情は' + expr.join('、') + '。');
+  if(outfit.length) parts.push('服装・小物は' + outfit.join('、') + '。');
+  if(pose.length) parts.push('姿勢・構図は' + pose.join('、') + '。');
+  if(scene.length) parts.push('場面は' + scene.join('、') + '。');
+  parts.push('判定: ' + (JP_RATING[rating] || rating) + '。');
+  return parts.join('');
+}
+function highlightInto(el, text, changedNames, blueNames){
   if(!el) return;
   const changed = new Set((changedNames||[]).map(n=>n.replace(/_/g,' ')));
+  const blue = new Set((blueNames||[]).map(n=>n.replace(/_/g,' ')));
   const esc = t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;');
   // タグ形式（カンマ区切り）はタグ単位、文章形式は変更タグの語句を赤字に
   if(text.includes(', ') && !text.includes('. ')){
     el.innerHTML = text.split('\n').map(line=>
       line.split(', ').map(part=>{
         const key = part.trim().toLowerCase();
-        return changed.has(key) ? '<span class="chg">'+esc(part)+'</span>' : esc(part);
+        return changed.has(key) ? '<span class="chg">'+esc(part)+'</span>' : (blue.has(key) ? '<span class="chgB">'+esc(part)+'</span>' : esc(part));
       }).join(', ')
     ).join('\n');
   } else {
@@ -1504,6 +1523,11 @@ function highlightInto(el, text, changedNames){
       if(w.length<3) return;
       const re = new RegExp('('+w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')','gi');
       html = html.replace(re, '<span class="chg">$1</span>');
+    });
+    [...blue].sort((a,b)=>b.length-a.length).forEach(w=>{
+      if(w.length<3 || changed.has(w)) return;
+      const re = new RegExp('('+w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')','gi');
+      html = html.replace(re, '<span class="chgB">$1</span>');
     });
     el.innerHTML = html;
   }
@@ -1523,10 +1547,10 @@ function renderOutput(){
   const rating = EXPLICIT_TAGS.some(n=>effTags.some(t=>t.name===n)) ? 'explicit' : lastState.rating;
   $('promptTitle').textContent = mode === 'tag'
     ? 'プロンプト（タグ形式・' + (tagLang === 'jp' ? '日本語' : '英語') + '）'
-    : 'プロンプト（文章形式）';
+    : 'プロンプト（文章形式・' + (tagLang === 'jp' ? '日本語' : '英語') + '）';
   $('promptText').value = mode === 'tag'
     ? (tagLang === 'jp' ? buildJpTags(effTags, rating, sel) : buildTagPrompt(effTags, rating, sel))
-    : buildSentencePrompt(effTags, rating, sel);
+    : (tagLang === 'jp' ? buildJpSentence(effTags, rating, sel) : buildSentencePrompt(effTags, rating, sel));
   $('jpText').value = buildJpTags(effTags, rating, sel);
   const sentence = buildSentencePrompt(effTags, rating, sel);
   const tagOnly = buildTagPrompt(effTags, rating, sel);
@@ -1535,10 +1559,11 @@ function renderOutput(){
   $('plan3Text').value = tagOnly;
   renderEditChips();
   $('negativeText').value = buildNegative(effTags, rating);
-  const changedNames = [...(lastState.added || []), ...sel, ...((lastState.lastChanged) || [])];
+  const changedNames = [...((lastState.charAdded) || []), ...sel];
+  const blueNames = [...((lastState.lastChanged) || [])];
   const rm = [...((lastState.lastRemoved) || [])];
   $('removedView').innerHTML = rm.length ? '消した部分: <span style="color:#e06c5a;font-weight:700;text-decoration:line-through;">' + rm.map(n=>n.replace(/_/g,' ')).join(', ') + '</span>' : '';
-  highlightInto($('promptView'), $('promptText').value, changedNames);
+  highlightInto($('promptView'), $('promptText').value, changedNames, blueNames);
   highlightInto($('negativeView'), $('negativeText').value, []);
   $('outPrompt').hidden = false;
   $('outJp').hidden = false;
@@ -2026,7 +2051,7 @@ async function generate(mode){
   $('outPrompt').hidden = true; $('outJp').hidden = true; $('outNegative').hidden = true; $('editBox').hidden = true; $('plansBox').hidden = true;
   setStatus(mode === 'tag' ? 'タグ形式で生成しています…' : '文章形式で生成しています…');
   try{
-    const threshold = Math.round((0.88 - Number($('sens').value)) * 100) / 100; // 感度が高いほど閾値を下げて多く拾う
+    const threshold = 0.08; // タグ出力は常に最大
     const results = [];
     for(let i=0;i<images.length;i++){
       const im = images[i];
@@ -2191,8 +2216,7 @@ async function runQwen(){
     await loadQwen();
     $('qwenPanel').hidden = false;
     $('stageBox').hidden = false;
-    const sensitivity = parseFloat($('sens').value);
-    const threshold = 0.88 - sensitivity;
+    const threshold = 0.08;
     const s1outs = [], s2outs = [], s3outs = [], s4outs = [];
     for(let i=0;i<images.length;i++){
       const label = images.length > 1 ? '--- ' + (i+1) + '枚目 ---\n' : '';
