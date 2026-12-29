@@ -4883,6 +4883,11 @@ function applyTransformSilent(group, addTags){
 }
 const appliedSuggest = new Map();
 const openSuggestGroups = new Set();
+function keepScroll(fn){
+  const y = window.scrollY;
+  fn();
+  requestAnimationFrame(()=>window.scrollTo(0, y));
+}
 function renderSuggest(){
   const wrap = $('suggestGroups');
   if(!wrap || !lastState) return;
@@ -4892,19 +4897,26 @@ function renderSuggest(){
   if(props.length){
     const det = document.createElement('details');
     det.className = 'seriesFold';
+    if(openSuggestGroups.has('備品消去')) det.open = true;
+    det.addEventListener('toggle', ()=>{
+      if(det.open) openSuggestGroups.add('備品消去'); else openSuggestGroups.delete('備品消去');
+    });
     const sum = document.createElement('summary');
     sum.textContent = '読み取れた備品・衣装を消す';
     det.append(sum);
     const chips = document.createElement('div'); chips.className = 'chips';
     [...new Set(props)].slice(0,20).forEach(n=>{
       const b = document.createElement('button');
-      b.className = 'chip';
-      b.textContent = n + ' を消す';
-      b.onclick = ()=>{
-        if(lastState.added.includes(n)) lastState.added = lastState.added.filter(x=>x!==n);
+      const isRemoved = lastState.removed.has(n) || !lastState.added.includes(n) && lastState.removed.has(n);
+      b.className = 'chip' + (isRemoved ? ' on' : '');
+      b.textContent = n + (isRemoved ? '（消去中・押すと戻す）' : ' を消す');
+      b.onclick = ()=>keepScroll(()=>{
+        openSuggestGroups.add('備品消去');
+        if(lastState.removed.has(n)) lastState.removed.delete(n);
+        else if(lastState.added.includes(n)) lastState.added = lastState.added.filter(x=>x!==n);
         else lastState.removed.add(n);
         renderOutput();
-      };
+      });
       chips.append(b);
     });
     det.append(chips);
@@ -4926,7 +4938,7 @@ function renderSuggest(){
       const key = g.title + ':' + label;
       b.className = 'chip' + (appliedSuggest.has(key) ? ' on' : '');
       b.textContent = label;
-      b.onclick = ()=>{
+      b.onclick = ()=>keepScroll(()=>{
         if(appliedSuggest.has(key)){
           appliedSuggest.delete(key);
           addTags.forEach(n=>{
@@ -4940,7 +4952,7 @@ function renderSuggest(){
           renderOutput();
         }
         b.classList.toggle('on');
-      };
+      });
       chips.append(b);
     });
     det.append(chips);
