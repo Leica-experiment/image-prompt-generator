@@ -128,11 +128,11 @@
 
   <div class="sens">
     <label for="sens">タグ感度</label>
-    <input type="range" id="sens" min="0.20" max="0.60" step="0.05" value="0.45">
-    <span id="sensVal">0.45</span>
+    <input type="range" id="sens" min="0.20" max="0.80" step="0.05" value="0.80">
+    <span id="sensVal">0.80</span>
   </div>
 
-  <p class="sensNote">感度を上げると細部まで拾ってタグが増えます（誤検出も増えます）。下げると確実な要素だけが残ってタグが減ります。迷ったら0.45のままで大丈夫です。</p>
+  <p class="sensNote">既定は最大（0.80）で、読み取れるタグを最大限出力します。下げると確実な要素だけが残ってタグが減ります。</p>
   <div class="langRow">
     <span>タグ出力の言語</span>
     <div class="langToggle" role="group" aria-label="タグ出力の言語">
@@ -145,7 +145,7 @@
 
   <details class="fold" id="outPrompt" hidden open>
     <summary><span id="promptTitle">プロンプト</span> <button class="copy" data-copy="promptText">コピー</button></summary>
-    <div class="hlView" id="promptView"></div><p class="hlNote">赤字＝修正・キャラ選択で追加／変更された部分</p><textarea id="promptText" readonly></textarea>
+    <div class="hlView" id="promptView"></div><p class="hlNote" id="removedView"></p><p class="hlNote">赤字＝修正・キャラ選択で追加／変更された部分</p><textarea id="promptText" readonly></textarea>
   </details>
   <details class="fold" id="outNegative" hidden open>
     <summary>ネガティブプロンプト <button class="copy" data-copy="negativeText">コピー</button></summary>
@@ -154,6 +154,7 @@
   <details class="fold" id="candBox" hidden>
     <summary>キャラクター判定</summary>
     <p id="charDecided"></p>
+    <div class="addrow" style="margin-top:10px;"><input type="text" id="charSearch" placeholder="キャラクター検索（名前・作品名）" autocomplete="off"></div>
     <div id="candTab" hidden>
       <p style="margin-top:10px;">このキャラですか？（押すとプロンプトに追加されます）</p>
       <div class="chips" id="candChips"></div>
@@ -522,7 +523,7 @@ function characterCall(selected){
   return selected.length ? selected.map(n=>'character: ' + n).join('\n') + '\n' : '';
 }
 function buildTagPrompt(tags, rating, selected=[]){
-  const names = tags.filter(t=>!selected.includes(t.name)).slice(0, 50).map(t=>t.name.replace(/_/g,' '));
+  const names = tags.filter(t=>!selected.includes(t.name)).slice(0, 120).map(t=>t.name.replace(/_/g,' '));
   return characterCall(selected) + ['masterpiece','best quality','ultra-detailed', 'rating: ' + rating.name, ...names].join(', ');
 }
 
@@ -1480,7 +1481,7 @@ function buildJpTags(tags, rating, selected=[]){
     const m = PROFILES.find(v=>v.tag===n);
     return m ? profileLabel(m) : n;
   });
-  const names = tags.filter(t=>!selected.includes(t.name)).slice(0,50).map(t=>jpTag(t.name));
+  const names = tags.filter(t=>!selected.includes(t.name)).slice(0,120).map(t=>jpTag(t.name));
   return [...selNames, '判定: ' + (JP_RATING[rating.name] || rating.name), ...names].join('、');
 }
 
@@ -1534,7 +1535,9 @@ function renderOutput(){
   $('plan3Text').value = tagOnly;
   renderEditChips();
   $('negativeText').value = buildNegative(effTags, rating);
-  const changedNames = [...(lastState.added || []), ...sel];
+  const changedNames = [...(lastState.added || []), ...sel, ...((lastState.lastChanged) || [])];
+  const rm = [...((lastState.lastRemoved) || [])];
+  $('removedView').innerHTML = rm.length ? '消した部分: <span style="color:#e06c5a;font-weight:700;text-decoration:line-through;">' + rm.map(n=>n.replace(/_/g,' ')).join(', ') + '</span>' : '';
   highlightInto($('promptView'), $('promptText').value, changedNames);
   highlightInto($('negativeView'), $('negativeText').value, []);
   $('outPrompt').hidden = false;
@@ -1557,7 +1560,9 @@ function profileDetailTags(m){
   // 耳: 動物耳・尖り耳がなければ通常の耳まわりは髪で隠れる前提で追加しない
   return tags;
 }
+let preselectedChar = null;
 function selectCharacter(tagName){
+  preselectedChar = tagName || null;
   // 前のキャラ由来の詳細タグを外す
   if(lastState.charAdded){
     lastState.added = lastState.added.filter(n=>!lastState.charAdded.includes(n));
@@ -1609,19 +1614,23 @@ function renderCandidates(){
     };
     cchips.append(b);
   });
-  // 登録キャラクター一覧（作品別）
+  // 登録キャラクター一覧（作品別・検索対応）
   const wrap = $('profileChips'); wrap.innerHTML = '';
+  const query = (($('charSearch') && $('charSearch').value) || '').trim().toLowerCase();
   const seriesList = [...new Set(PROFILES.map(m=>m.series))];
   seriesList.forEach(series=>{
     const det = document.createElement('details');
     det.className = 'seriesFold';
     const sum = document.createElement('summary');
-    const members = PROFILES.filter(m=>m.series===series);
+    const members = PROFILES.filter(m=>m.series===series)
+      .filter(m=>!query || m.ja.toLowerCase().includes(query) || m.series.toLowerCase().includes(query) || m.tag.toLowerCase().includes(query));
+    if(query && !members.length) return;
     sum.textContent = series + '（' + members.length + '人）';
+    if(query) det.open = true;
     det.append(sum);
     wrap.append(det);
     const chips = document.createElement('div'); chips.className = 'chips';
-    PROFILES.filter(m=>m.series===series).forEach(m=>{
+    members.forEach(m=>{
       const b = document.createElement('button');
       b.className = 'chip' + (lastState.selected.has(m.tag) ? ' on' : '');
       b.textContent = m.ja;
@@ -1640,6 +1649,7 @@ function renderCandidates(){
 }
 
 
+$('charSearch').addEventListener('input', ()=>{ if(lastState) renderCandidates(); });
 const SUGGEST_GROUPS = [
   { title:'背景を変える', removeCats:['scene'], items:[
     ['暖色系（夕焼け）',['sunset','orange_sky','outdoors']],
@@ -1745,11 +1755,14 @@ const SUGGEST_GROUPS = [
 const PROP_TAGS = ['bouquet','umbrella','book','coffee_cup','sword','gun','guitar','microphone','chair','table','bed','window','door','lamp','plant','cat','dog','flower','hat','glasses','ribbon','bag','phone','camera','bottle','cup','plate','food','cake','balloon','ball','toy','stuffed_toy','pillow','blanket','mirror','clock','car','bicycle','tree','rock','weapon','knife','staff','wand','shield','armor','helmet','crown','earrings','necklace','bracelet','ring','watch','scarf','gloves','socks','shoes','boots','belt','tie','bowtie','apron','uniform','dress','skirt','pants','shorts','jacket','hoodie','sweater','shirt','swimsuit','bikini','kimono','maid','school_uniform'];
 function applyTransform(group, addTags){
   if(!lastState) return;
+  lastState.lastChanged = new Set(addTags);
+  lastState.lastRemoved = new Set();
   const eff = lastState.effTags || [];
   eff.forEach(t=>{
     const hitCat = group.removeCats && group.removeCats.includes(categorize(t.name));
     const hitName = group.removeNames && group.removeNames.includes(t.name);
     if(hitCat || hitName){
+      if(!addTags.includes(t.name)) lastState.lastRemoved.add(t.name);
       if(lastState.added.includes(t.name)) lastState.added = lastState.added.filter(n=>n!==t.name);
       else lastState.removed.add(t.name);
     }
@@ -1763,7 +1776,11 @@ function applyTransform(group, addTags){
 }
 function showReoutput(){
   setStatus('修正を反映して、プロンプトとネガティブプロンプトを再出力しました。');
-  $('outPrompt').scrollIntoView({behavior:'smooth', block:'start'});
+  $('outPrompt').hidden = false;
+  $('outPrompt').open = true;
+  $('outNegative').hidden = false;
+  $('outNegative').open = true;
+  requestAnimationFrame(()=> setTimeout(()=> $('outPrompt').scrollIntoView({behavior:'smooth', block:'start'}), 60));
 }
 const FIX_RULES = [
   [/暖色|夕焼け|夕方/, {removeCats:['scene']}, ['sunset','orange_sky','outdoors']],
@@ -1858,6 +1875,8 @@ function applyFixText(){
   if(!lastState) return;
   const text = $('fixInput').value.trim();
   if(!text) return;
+  lastState.lastChanged = new Set();
+  lastState.lastRemoved = new Set();
   let applied = 0;
   FIX_RULES.forEach(([re, group, addTags])=>{
     if(re.test(text)){ applyTransformSilent(group, addTags); applied++; }
@@ -1871,11 +1890,15 @@ function applyFixText(){
   showReoutput();
 }
 function applyTransformSilent(group, addTags){
+  if(!lastState.lastChanged) lastState.lastChanged = new Set();
+  if(!lastState.lastRemoved) lastState.lastRemoved = new Set();
+  addTags.forEach(n=>lastState.lastChanged.add(n));
   const eff = lastState.effTags || [];
   eff.forEach(t=>{
     const hitCat = group.removeCats && group.removeCats.includes(categorize(t.name));
     const hitName = group.removeNames && group.removeNames.includes(t.name);
     if(hitCat || hitName){
+      if(!addTags.includes(t.name)) lastState.lastRemoved.add(t.name);
       if(lastState.added.includes(t.name)) lastState.added = lastState.added.filter(n=>n!==t.name);
       else lastState.removed.add(t.name);
     }
@@ -2003,7 +2026,7 @@ async function generate(mode){
   $('outPrompt').hidden = true; $('outJp').hidden = true; $('outNegative').hidden = true; $('editBox').hidden = true; $('plansBox').hidden = true;
   setStatus(mode === 'tag' ? 'タグ形式で生成しています…' : '文章形式で生成しています…');
   try{
-    const threshold = Math.round((0.80 - Number($('sens').value)) * 100) / 100; // 感度が高いほど閾値を下げて多く拾う
+    const threshold = Math.round((0.88 - Number($('sens').value)) * 100) / 100; // 感度が高いほど閾値を下げて多く拾う
     const results = [];
     for(let i=0;i<images.length;i++){
       const im = images[i];
@@ -2031,13 +2054,16 @@ async function generate(mode){
     const confident = top && top.max >= 0.85
       && (!second || top.max - second.max >= 0.05 || second.name === top.name);
     if(confident) selected.add(top.name);
-    // 同じ画像でモード切替した場合は、選び直したキャラを引き継ぐ
-    if(lastState && lastState.results[0] === results[0] && lastState.manualChar){
+    // 事前に選択したキャラは、画像やモードが変わっても保持する
+    if(preselectedChar){
+      selected.clear(); selected.add(preselectedChar);
+    } else if(lastState && lastState.results[0] === results[0] && lastState.manualChar){
       selected.clear(); lastState.selected.forEach(n=>selected.add(n));
     }
     const keepEdit = (lastState && lastState.results[0] === results[0])
       ? { removed: lastState.removed, added: lastState.added, manualChar: lastState.manualChar } : {};
-    lastState = { tags, rating, mode, results, candidates: candidates.filter(c=>c.max >= 0.80), selected, removed: keepEdit.removed || new Set(), added: keepEdit.added || [], manualChar: keepEdit.manualChar };
+    lastState = { tags, rating, mode, results, candidates: candidates.filter(c=>c.max >= 0.80), selected, removed: keepEdit.removed || new Set(), added: keepEdit.added || [], manualChar: keepEdit.manualChar || !!preselectedChar };
+    if(preselectedChar) selectCharacter(preselectedChar);
     renderCandidates();
     renderOutput();
 
@@ -2166,7 +2192,7 @@ async function runQwen(){
     $('qwenPanel').hidden = false;
     $('stageBox').hidden = false;
     const sensitivity = parseFloat($('sens').value);
-    const threshold = 0.80 - sensitivity;
+    const threshold = 0.88 - sensitivity;
     const s1outs = [], s2outs = [], s3outs = [], s4outs = [];
     for(let i=0;i<images.length;i++){
       const label = images.length > 1 ? '--- ' + (i+1) + '枚目 ---\n' : '';
