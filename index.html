@@ -171,7 +171,7 @@
     </details>
   </details>
   <details class="fold" id="suggestBox" hidden>
-    <summary>修正の提案</summary>
+    <summary>修正の提案 <button class="copy" id="suggestResetBtn">リセット</button></summary>
     <p>候補を押すと色が付いて、プロンプト（タグ・文章・日本語・3案すべて）に即反映されます。もう一度押すと外れます。</p>
     <div class="addrow" style="margin-top:10px;">
       <input type="text" id="fixInput" placeholder="直したい内容を入力（例: 背景を暖色に、座らせて、タバコを持たせて）" autocomplete="off">
@@ -4980,6 +4980,17 @@ async function setupSuggest(){
   dl.innerHTML = names.map(n=>'<option value="' + n + '">').join('');
 }
 setupSuggest();
+$('suggestResetBtn').addEventListener('click', e=>{
+  e.preventDefault(); e.stopPropagation();
+  if(!lastState) return;
+  appliedSuggest.clear();
+  lastState.added = lastState.added.filter(n=>lastState.charAdded && lastState.charAdded.includes(n));
+  lastState.removed = new Set();
+  lastState.lastChanged = new Set();
+  lastState.lastRemoved = new Set();
+  renderOutput();
+  setStatus('修正をリセットしました。');
+});
 $('reloadBtn').addEventListener('click', ()=>{
   location.href = location.pathname + '?t=' + Date.now();
 });
