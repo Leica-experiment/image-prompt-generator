@@ -126,6 +126,25 @@
     <h2>日本語タグ <button class="copy" data-copy="jpText">コピー</button></h2>
     <textarea id="jpText" readonly></textarea>
   </section>
+  <section class="cand" id="editBox" hidden>
+    <h2>タグを編集（消す → 拾う → 足す）</h2>
+    <p>不要なタグは押すと消えます。足したい要素は下の欄に入力すると候補が出ます（キャラ名を入れると特徴タグも足せます）。編集は全ての出力に反映されます。</p>
+    <div class="chips" id="editChips"></div>
+    <div style="display:flex;gap:8px;margin-top:12px;">
+      <input id="addTagInput" list="tagSuggest" placeholder="足したいタグ・キャラ名（例: night / 花芽すみれ）" style="flex:1;min-width:0;padding:10px;border-radius:10px;border:1px solid var(--line,#4a4038);background:var(--panel2,#2b241e);color:inherit;">
+      <datalist id="tagSuggest"></datalist>
+      <button id="addTagBtn" class="copy" style="padding:10px 16px;">追加</button>
+    </div>
+    <div class="chips" id="removedChips" style="margin-top:10px;"></div>
+  </section>
+
+  <details id="plansBox" hidden>
+    <summary>プロンプト3案（PixAI方式）</summary>
+    <section class="out"><h2>案1: 説明文＋タグ <button class="copy" data-copy="plan1Text">コピー</button></h2><textarea id="plan1Text" readonly></textarea></section>
+    <section class="out"><h2>案2: 文章のみ <button class="copy" data-copy="plan2Text">コピー</button></h2><textarea id="plan2Text" readonly></textarea></section>
+    <section class="out"><h2>案3: タグのみ <button class="copy" data-copy="plan3Text">コピー</button></h2><textarea id="plan3Text" readonly></textarea></section>
+  </details>
+
   <section class="out" id="outNegative" hidden>
     <h2>ネガティブプロンプト <button class="copy" data-copy="negativeText">コピー</button></h2>
     <textarea id="negativeText" readonly></textarea>
@@ -645,17 +664,28 @@ function renderOutput(){
   if(!lastState) return;
   const {tags, rating, mode, selected} = lastState;
   const sel = [...selected];
+  const removed = lastState.removed || new Set();
+  const added = (lastState.added || []).map(n=>({name:n, max:1, count:1, weight:50}));
   const extra = sel.filter(n=>!tags.some(t=>t.name===n))
     .map(n=>({name:n, character:true, max:1, count:1, weight:99}));
-  const effTags = [...extra, ...tags];
+  const effTags = [...extra, ...added, ...tags.filter(t=>!removed.has(t.name))];
+  lastState.effTags = effTags;
   $('promptTitle').textContent = mode === 'tag' ? 'プロンプト（タグ形式）' : 'プロンプト（文章形式）';
   $('promptText').value = mode === 'tag'
     ? buildTagPrompt(effTags, rating, sel)
     : buildSentencePrompt(effTags, rating, sel);
   $('jpText').value = buildJpTags(effTags, rating, sel);
+  const sentence = buildSentencePrompt(effTags, rating, sel);
+  const tagOnly = buildTagPrompt(effTags, rating, sel);
+  $('plan1Text').value = sentence + '\n' + tagOnly.replace(/^character: [^\n]*\n/, '');
+  $('plan2Text').value = sentence;
+  $('plan3Text').value = tagOnly;
+  renderEditChips();
   $('negativeText').value = buildNegative(effTags, rating);
   $('outPrompt').hidden = false;
   $('outJp').hidden = false;
+  $('editBox').hidden = false;
+  $('plansBox').hidden = false;
   $('outNegative').hidden = false;
 }
 
@@ -689,12 +719,69 @@ function renderCandidates(){
   });
 }
 
+
+function renderEditChips(){
+  if(!lastState) return;
+  const chips = $('editChips'); chips.innerHTML = '';
+  (lastState.effTags || []).filter(t=>!t.character).slice(0,60).forEach(t=>{
+    const b = document.createElement('button');
+    b.className = 'chip';
+    b.textContent = t.name + ' ×';
+    b.title = '押すと消えます';
+    b.onclick = ()=>{
+      if(lastState.added.includes(t.name)) lastState.added = lastState.added.filter(n=>n!==t.name);
+      else lastState.removed.add(t.name);
+      renderOutput();
+    };
+    chips.append(b);
+  });
+  const rchips = $('removedChips'); rchips.innerHTML = '';
+  [...(lastState.removed || [])].forEach(n=>{
+    const b = document.createElement('button');
+    b.className = 'chip';
+    b.style.opacity = '.55';
+    b.textContent = '戻す: ' + n;
+    b.onclick = ()=>{ lastState.removed.delete(n); renderOutput(); };
+    rchips.append(b);
+  });
+}
+async function setupSuggest(){
+  const rows = await loadTags().catch(()=>[]);
+  const dl = $('tagSuggest');
+  const names = rows.filter(r=>r.category===0 || r.category===4).map(r=>r.name);
+  VSPO.forEach(m=>names.push(m.ja));
+  dl.innerHTML = names.map(n=>'<option value="' + n + '">').join('');
+}
+setupSuggest();
+$('addTagBtn').addEventListener('click', ()=>{
+  if(!lastState) return;
+  const input = $('addTagInput');
+  const v = input.value.trim();
+  if(!v) return;
+  const member = VSPO.find(m=>m.ja===v || m.tag===v);
+  if(member){
+    // キャラ名 → 特徴タグをまとめて足す（オートコンプリート方式）
+    member.traits.forEach(([name])=>{
+      if(!lastState.added.includes(name) && !lastState.tags.some(t=>t.name===name)) lastState.added.push(name);
+      lastState.removed.delete(name);
+    });
+    lastState.selected.clear(); lastState.selected.add(member.tag); lastState.manualChar = true;
+    renderCandidates();
+  } else {
+    const name = v.replace(/ /g,'_').toLowerCase();
+    if(!lastState.added.includes(name)) lastState.added.push(name);
+    lastState.removed.delete(name);
+  }
+  input.value = '';
+  renderOutput();
+});
+
 async function generate(mode){
   if(busy) return;
   if(!images.length){ setStatus('先に画像を添付してください。'); return; }
   busy = true;
   $('btnTag').disabled = true; $('btnSentence').disabled = true;
-  $('outPrompt').hidden = true; $('outJp').hidden = true; $('outNegative').hidden = true;
+  $('outPrompt').hidden = true; $('outJp').hidden = true; $('outNegative').hidden = true; $('editBox').hidden = true; $('plansBox').hidden = true;
   setStatus(mode === 'tag' ? 'タグ形式で生成しています…' : '文章形式で生成しています…');
   try{
     const threshold = Math.round((0.80 - Number($('sens').value)) * 100) / 100; // 感度が高いほど閾値を下げて多く拾う
@@ -727,7 +814,9 @@ async function generate(mode){
     if(lastState && lastState.results[0] === results[0] && lastState.manualChar){
       selected.clear(); lastState.selected.forEach(n=>selected.add(n));
     }
-    lastState = { tags, rating, mode, results, candidates, selected };
+    const keepEdit = (lastState && lastState.results[0] === results[0])
+      ? { removed: lastState.removed, added: lastState.added, manualChar: lastState.manualChar } : {};
+    lastState = { tags, rating, mode, results, candidates, selected, removed: keepEdit.removed || new Set(), added: keepEdit.added || [], manualChar: keepEdit.manualChar };
     renderCandidates();
     renderOutput();
 
