@@ -64,6 +64,13 @@
   .perimg h3{font-size:13px; color:var(--muted); margin:0;}
   .note{color:var(--muted); font-size:12.5px; margin-top:22px;}
   .note li{margin:3px 0;}
+  .cand{margin-top:20px;background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:16px;}
+  .cand h2{font-size:15px;margin:0 0 4px;}
+  .cand p{color:var(--muted);font-size:12.5px;margin:0 0 10px;}
+  .cand .chips{margin:0;}
+  .cand button.chip{cursor:pointer;font-family:inherit;color:var(--text);}
+  .cand button.chip.on{background:var(--clay);border-color:var(--clay);color:#f5efe3;}
+  .cand button.chip.on b{color:#e8dcc8;}
   .sens{display:flex; align-items:center; gap:10px; margin-top:12px; font-size:13px; color:var(--muted);}
   .sens input{flex:1; accent-color:var(--clay);}
   @media (max-width:480px){
@@ -75,7 +82,7 @@
 <body>
 <main>
   <h1>画像→プロンプト生成</h1>
-  <p class="sub">画像を読み込んで、プロンプトとネガティブプロンプトを生成します。キャラクター・人物・NSFW・グロテスク系の要素にも対応しています。</p>
+  <p class="sub">画像を読み込んで、プロンプトとネガティブプロンプトを生成します。文章形式はPixAI Tsubaki.2の公式（キャラクター呼び出し＋外観＋場面＋姿勢・動作＋撮影美学）に沿って組み立てます。キャラクター・人物・NSFW・グロテスク系の要素にも対応しています。</p>
 
   <div id="drop" role="button" aria-label="画像を添付">
     <div id="dropHint">
@@ -99,6 +106,12 @@
 
   <p id="status"></p>
   <div id="barWrap"><div id="bar"></div></div>
+
+  <section class="cand" id="candBox" hidden>
+    <h2>キャラクター候補</h2>
+    <p>名前の候補を広めに拾っています。合っているものを選ぶと <code>character:</code> 呼び出しとしてプロンプトに入ります。もう一度押すと外れます。</p>
+    <div class="chips" id="candChips"></div>
+  </section>
 
   <section class="out" id="outPrompt" hidden>
     <h2>プロンプト <button class="copy" data-copy="promptText">コピー</button></h2>
@@ -291,17 +304,19 @@ async function analyzeOne(bitmap, threshold){
   const tensor = new ort.Tensor('float32', input, [1,448,448,3]);
   const out = await sess.run({ input: tensor });
   const scores = out.output.data;
-  const rating = [], character = [], general = [];
+  const rating = [], character = [], general = [], characterAll = [];
   for(let i=0;i<tags.length;i++){
     const s = scores[i], t = tags[i];
     if(t.category === 9) rating.push({name:t.name, score:s});
-    else if(t.category === 4){ if(s >= 0.75) character.push({name:t.name, score:s}); }
+    else if(t.category === 4){ characterAll.push({name:t.name, score:s}); if(s >= 0.75) character.push({name:t.name, score:s}); }
     else if(s >= threshold) general.push({name:t.name, score:s});
   }
   rating.sort((a,b)=>b.score-a.score);
   character.sort((a,b)=>b.score-a.score);
   general.sort((a,b)=>b.score-a.score);
-  return { rating: rating[0], ratingAll: rating, character, general };
+  characterAll.sort((a,b)=>b.score-a.score);
+  return { rating: rating[0], ratingAll: rating, character, general,
+           characterCandidates: characterAll.filter(t=>t.score>=0.20).slice(0,12) };
 }
 
 /* ---------- プロンプト組み立て ---------- */
@@ -367,7 +382,7 @@ const PHRASE = {
   'flat_chest':'a flat chest','navel':'a visible navel','midriff':'a bare midriff','bare_shoulders':'bare shoulders',
   'off_shoulder':'off-shoulder clothing','thighs':'bare thighs','ass':'buttocks','from_behind':'seen from behind',
   'from_side':'seen from the side','from_above':'seen from above','from_below':'seen from below',
-  'night':'at night','day':'in the daytime','sunset':'at sunset','rain':'in the rain','snow':'in the snow',
+  'night':'at night','sunlight':'warm sunlight','moonlight':'moonlight','backlighting':'backlighting','lens_flare':'lens flare','glowing':'a soft glow','dark':'a dark atmosphere','shadow':'deep shadows','starry_sky':'a starry sky','full_moon':'a full moon','twilight':'twilight','dawn':'dawn light','dusk':'dusk light','indoors':'indoors','outdoors':'outdoors','day':'in the daytime','sunset':'at sunset','rain':'in the rain','snow':'in the snow',
   'beach':'at the beach','ocean':'by the ocean','forest':'in a forest','city':'in a city','street':'on a street',
   'bedroom':'in a bedroom','classroom':'in a classroom','cafe':'in a cafe','school':'at school','garden':'in a garden',
   'blood':'blood','guro':'graphic gore','intestines':'exposed intestines','amputee':'an amputee','wound':'wounds',
@@ -388,39 +403,125 @@ const HAIR_COLORS = ['black_hair','blonde_hair','brown_hair','red_hair','pink_ha
 const HAIR_STYLES = ['long_hair','short_hair','medium_hair','very_long_hair','twintails','ponytail','side_ponytail','braid','twin_braids','bun','double_bun','bob_cut','hime_cut','ahoge','hair_between_eyes','sidelocks','bangs','blunt_bangs','parted_bangs','messy_hair','wavy_hair','curly_hair','straight_hair','drill_hair','low_twintails','high_ponytail','one_side_up','two_side_up'];
 const EYES = ['red_eyes','blue_eyes','green_eyes','brown_eyes','purple_eyes','yellow_eyes','pink_eyes','grey_eyes','aqua_eyes','orange_eyes','black_eyes','heterochromia','multicolored_eyes','heart-shaped_pupils','symbol-shaped_pupils','star-shaped_pupils','empty_eyes','glowing_eyes'];
 
-function buildTagPrompt(tags, rating){
-  const names = tags.slice(0, 50).map(t=>t.name.replace(/_/g,' '));
-  return ['masterpiece','best quality','ultra-detailed', 'rating: ' + rating.name, ...names].join(', ');
+/* ---------- 要素カテゴリ（Tsubaki.2公式の層分け） ---------- */
+const CAT = {
+  composition: new Set(['full_body','upper_body','cowboy_shot','close-up','portrait','from_behind','from_side','from_above','from_below','dutch_angle','pov','wide_shot','feet_out_of_frame','head_out_of_frame','looking_at_viewer','looking_away','looking_to_the_side','looking_back','looking_up','looking_down','eye_contact']),
+  pose: new Set(['standing','sitting','lying','walking','running','kneeling','squatting','jumping','dancing','sleeping','on_bed','on_stomach','on_back','on_side','arms_up','arms_behind_head','hand_on_hip','hands_on_hips','crossed_arms','crossed_legs','legs_up','bent_over','leaning_forward','reaching_out','waving','pointing','holding','hugging','kissing','fighting','singing','playing_instrument','eating','drinking','reading','writing','cooking','swimming','flying','falling','floating','pose','dynamic_pose','contrapposto','seiza','wariza','yokozuwari','indian_style','fetal_position','all_fours','straddling','riding','carrying','piggyback','princess_carry']),
+  expression: new Set(['smile','open_mouth','closed_eyes','blush','tears','crying','angry','serious','surprised','embarrassed','happy','sad','laughing','grin','smirk','frown','pout','tongue_out','wink','half-closed_eyes','looking_at_viewer','parted_lips','closed_mouth','expressionless','nervous','scared','sleepy','yawning','ahegao','drooling','sweat','saliva']),
+  scene: new Set(['indoors','outdoors','night','day','sunset','sunrise','rain','snow','beach','ocean','sea','forest','city','street','bedroom','classroom','cafe','school','garden','park','sky','cloud','clouds','stars','moon','sun','mountain','river','lake','water','underwater','pool','bathroom','kitchen','library','office','train','car','castle','shrine','temple','church','ruins','desert','field','flower','flowers','tree','trees','grass','window','door','bed','chair','table','sofa','desk','stairs','rooftop','balcony','alley','market','festival','fireworks','christmas','halloween']),
+  lighting: new Set(['sunlight','moonlight','backlighting','lens_flare','glowing','dark','shadow','shadows','light_rays','god_rays','neon_lights','candlelight','sunbeam','dappled_sunlight','twilight','dawn','dusk','night_sky','starry_sky','full_moon','crescent_moon']),
+  style: new Set(['realistic','photorealistic','3d','watercolor_(medium)','monochrome','greyscale','sketch','pixel_art','chibi','super_deformed','oil_painting_(medium)','acrylic_painting_(medium)','ink_(medium)','colored_pencil_(medium)','pastel_(medium)','flat_color','cel_shading','soft_shading','thick_lineart','thin_lineart','lineart','no_lineart','painterly','anime_coloring','official_art','key_visual','game_cg','manga','comic','doujin_cover']),
+};
+function categorize(name){
+  if(CAT.composition.has(name)) return 'composition';
+  if(CAT.pose.has(name)) return 'pose';
+  if(CAT.expression.has(name)) return 'expression';
+  if(CAT.lighting.has(name)) return 'lighting';
+  if(CAT.style.has(name)) return 'style';
+  if(HAIR_COLORS.includes(name) || HAIR_STYLES.includes(name) || name.endsWith('_hair') || name.startsWith('hair_') || name==='ahoge') return 'hair';
+  if(EYES.includes(name) || name.endsWith('_eyes') || name.includes('pupils') || name.includes('eyelashes') || name.includes('eyebrows')) return 'eyes';
+  if(/(^|_)(ears|horns|wings|tail|fangs|claws|scales|feathers|fur|antlers|halo)$/.test(name) ||
+     ['cat_ears','dog_ears','fox_ears','bunny_ears','demon_horns','demon_wings','angel_wings','elf','demon_girl','angel','vampire','witch','mermaid','fairy','ghost','robot','android','cyborg','monster_girl','dragon_girl','cat_girl','dog_girl','fox_girl','bunny_girl','wolf_girl','horse_girl','cow_girl','sheep_girl','mouse_girl','bear_girl','tiger_girl','lion_girl','bird_girl','fish_girl','spider_girl','snake_girl','slime_girl','plant_girl','insect_girl','kemonomimi','animal_ears','pointy_ears','long_ears','short_ears','multiple_wings','single_wing','feathered_wings','bat_wings','butterfly_wings','insect_wings','dragon_wings','multiple_tails','fox_tail','cat_tail','dog_tail','wolf_tail','horse_tail','cow_tail','demon_tail','devil_tail','heart_tail','prehensile_tail','long_tail','short_tail','fluffy_tail','two_tails','nine_tails','tattoo','scar','mole','freckles','tan','dark_skin','pale_skin','pointy_teeth','sharp_teeth','fang','fangs','tongue','long_tongue','split_tongue','forked_tongue','third_eye','multiple_eyes','no_eyes','eyepatch','bandage','bandages','plaster','wound','injury','blood','guro'].includes(name)) return 'feature';
+  if(['large_breasts','medium_breasts','small_breasts','flat_chest','huge_breasts','gigantic_breasts','breasts','navel','midriff','bare_shoulders','off_shoulder','thighs','ass','hips','wide_hips','narrow_waist','muscular','abs','collarbone','armpits','feet','barefoot','legs','long_legs','stomach','back','bare_back','cleavage','sideboob','underboob','between_breasts','breast_focus','ass_focus','thigh_focus','feet_focus'].includes(name)) return 'body';
+  if(/(dress|skirt|shirt|uniform|swimsuit|bikini|kimono|yukata|hoodie|sweater|jacket|coat|pants|shorts|jeans|leggings|pantyhose|thighhighs|socks|stockings|shoes|boots|sneakers|sandals|heels|lingerie|underwear|panties|bra|camisole|tank_top|crop_top|turtleneck|suit|armor|robe|cloak|cape|apron|leotard|bodysuit|onesie|pajamas|nightgown|gown|tuxedo|vest|cardigan|blazer|blouse|tunic|overalls|jumpsuit|romper|sarong|loincloth|fundoshi|hakama|haori|miko|nun|maid|nurse|police|military|school_swimsuit|competition_swimsuit|maid_outfit|bunny_suit|playboy_bunny|china_dress|qipao|hanfu|dirndl|lolita_fashion|gothic_lolita|jirai_kei|school_uniform|serafuku|sailor_collar|gym_uniform|buruma|track_suit|cheerleader|idol|magical_girl|witch_hat|pointy_hat|sleeves|footwear|strap|legwear|armwear|neckwear|headwear|eyewear|swimwear|sleepwear|sportswear|formal|casual)/.test(name)) return 'outfit';
+  if(/(ribbon|bow|hat|cap|glasses|sunglasses|earrings|necklace|choker|collar|headphones|gloves|bracelet|ring|watch|bag|backpack|umbrella|sword|katana|gun|weapon|staff|wand|shield|book|phone|microphone|guitar|violin|piano|flower|hair_ornament|hairpin|hairclip|headband|tiara|crown|mask|scarf|tie|necktie|bowtie|belt|chain|piercing|ear_piercing|navel_piercing|tongue_piercing|lip_piercing|nose_piercing|eyebrow_piercing|hair_bow|hair_ribbon|hair_flower|hair_bobbles|hair_tubes|hair_rings|hair_bun|hair_buns|hair_stick|hair_beads|hair_bell|hair_bells)/.test(name)) return 'accessory';
+  if(CAT.scene.has(name) || name.endsWith('_background') || name.includes('_sky') || name.startsWith('in_') || name.startsWith('at_')) return 'scene';
+  return 'other';
+}
+const CAT_LABEL = {composition:'構図・カメラ',pose:'姿勢・動作',expression:'表情',hair:'髪',eyes:'瞳',feature:'特徴（耳・角・翼など）',body:'体型・露出',outfit:'衣装',accessory:'小物・装飾',scene:'場面・背景',lighting:'光・雰囲気',style:'画風',other:'その他'};
+function groupByCategory(tags){
+  const g = {};
+  tags.forEach(t=>{ if(t.character) return; const c = categorize(t.name); (g[c] = g[c] || []).push(t); });
+  return g;
+}
+function phrasesOf(list, max){ return (list||[]).slice(0,max).map(t=>phrase(t.name)); }
+function joinEn(list){
+  if(list.length<=1) return list.join('');
+  return list.slice(0,-1).join(', ') + ' and ' + list[list.length-1];
 }
 
-function buildSentencePrompt(tags, rating){
+function characterCall(selected){
+  return selected.length ? selected.map(n=>'character: ' + n).join('\n') + '\n' : '';
+}
+function buildTagPrompt(tags, rating, selected=[]){
+  const names = tags.filter(t=>!selected.includes(t.name)).slice(0, 50).map(t=>t.name.replace(/_/g,' '));
+  return characterCall(selected) + ['masterpiece','best quality','ultra-detailed', 'rating: ' + rating.name, ...names].join(', ');
+}
+
+/* Tsubaki.2 高度公式: キャラクター呼び出し + 主体外観 + 場面 + 姿勢・動作 + 撮影美学
+   自然な英語の文章で、強調したい要素ほど前に置く。品質タグの重ね書きはしない。 */
+function buildSentencePrompt(tags, rating, selected=[]){
   const names = new Set(tags.map(t=>t.name));
-  const pick = list => list.filter(n=>names.has(n));
+  const g = groupByCategory(tags);
   const realistic = names.has('realistic') || names.has('photorealistic') || names.has('photo_(medium)');
   const is3d = names.has('3d');
-  const medium = realistic ? 'A photorealistic image' : is3d ? 'A 3D-rendered image' : 'An anime illustration';
+  const chibi = names.has('chibi') || names.has('super_deformed');
   const subjectTag = ['2girls','2boys','multiple_girls','multiple_boys','1girl','1boy','1other','no_humans'].find(n=>names.has(n));
+  const female = ['1girl','2girls','multiple_girls'].includes(subjectTag);
+  const male = ['1boy','2boys','multiple_boys'].includes(subjectTag);
+  const pron = female ? 'She' : male ? 'He' : 'The character';
+  const pronObj = female ? 'her' : male ? 'him' : 'them';
   const subject = subjectTag ? phrase(subjectTag) : 'a character';
-  const chars = tags.filter(t=>t.character).map(t=>phrase(t.name));
-  let s = medium + ' of ' + (chars.length ? chars.join(' and ') + ', ' : '') + subject;
-  const hair = [...pick(HAIR_COLORS).slice(0,2), ...pick(HAIR_STYLES).slice(0,3)].map(phrase);
-  const eyes = pick(EYES).slice(0, names.has('heterochromia') ? 2 : 1).map(phrase);
-  if(hair.length || eyes.length){
-    const parts = [];
-    if(hair.length) parts.push(hair.join(', '));
-    if(eyes.length) parts.push(eyes.join(' and '));
-    s += ' with ' + parts.join(' and ');
+
+  const sentences = [];
+
+  // 1) 画風・全体の雰囲気・構図（撮影美学を先に置いて全体を決める）
+  const stylePhrases = phrasesOf((g.style||[]).filter(t=>!['realistic','photorealistic','3d','chibi','super_deformed'].includes(t.name)), 2);
+  const comp = phrasesOf(g.composition, 3);
+  const medium = realistic ? 'A photorealistic image' : is3d ? 'A 3D-rendered image' : chibi ? 'A chibi anime illustration' : 'An anime illustration';
+  let s1 = medium;
+  if(stylePhrases.length) s1 += ' in ' + joinEn(stylePhrases) + ' style';
+  s1 += ' of ' + subject;
+  if(comp.length) s1 += ', ' + comp.join(', ');
+  sentences.push(s1 + '.');
+
+  // 2) 主体外観: 髪 → 瞳 → 表情 → 特徴 → 体型
+  const hair = phrasesOf(g.hair, 5);
+  const eyes = phrasesOf(g.eyes, names.has('heterochromia') ? 3 : 1);
+  const expr = phrasesOf(g.expression, 3);
+  const feat = phrasesOf(g.feature, 5);
+  const body = phrasesOf(g.body, 4);
+  const appearance = [];
+  if(hair.length) appearance.push(joinEn(hair));
+  if(eyes.length) appearance.push(joinEn(eyes));
+  if(feat.length) appearance.push(joinEn(feat));
+  if(body.length) appearance.push(joinEn(body));
+  if(appearance.length) sentences.push(pron + ' has ' + appearance.join(', ') + '.');
+  if(expr.length) sentences.push((female?'Her':male?'His':'Their') + ' expression is ' + joinEn(expr) + '.');
+
+  // 3) 衣装・小物
+  const outfit = phrasesOf(g.outfit, 8);
+  const acc = phrasesOf(g.accessory, 6);
+  if(outfit.length || acc.length){
+    let s = pron + ' wears ' + joinEn([...outfit, ...acc]);
+    if(rating.name === 'explicit') s += ', in an explicit adult scene';
+    else if(rating.name === 'questionable') s += ', in a sexually suggestive pose';
+    else if(rating.name === 'sensitive') s += ', with a slightly suggestive mood';
+    sentences.push(s + '.');
+  } else if(rating.name !== 'general'){
+    const mood = rating.name === 'explicit' ? 'An explicit adult scene'
+      : rating.name === 'questionable' ? 'A sexually suggestive scene' : 'A slightly suggestive mood';
+    sentences.push(mood + '.');
   }
-  const used = new Set([subjectTag, ...HAIR_COLORS, ...HAIR_STYLES, ...EYES,
-    'solo','realistic','photorealistic','photo_(medium)','3d','virtual_youtuber']);
-  tags.filter(t=>t.character).forEach(t=>used.add(t.name));
-  const rest = tags.map(t=>t.name).filter(n=>!used.has(n)).slice(0, 28).map(phrase);
-  if(rest.length) s += ', ' + rest.join(', ');
-  if(rating.name === 'explicit') s += ', explicit adult content';
-  else if(rating.name === 'questionable') s += ', sexually suggestive';
-  else if(rating.name === 'sensitive') s += ', slightly suggestive';
-  s += '. Highly detailed, sharp focus, detailed background.';
-  return s;
+
+  // 4) 姿勢・動作
+  const pose = phrasesOf(g.pose, 4);
+  if(pose.length) sentences.push(pron + ' is ' + joinEn(pose) + '.');
+
+  // 5) 場面・背景 → 光
+  const scene = phrasesOf(g.scene, 6);
+  const light = phrasesOf(g.lighting, 3);
+  if(scene.length || light.length){
+    let s = 'The setting is ' + (scene.length ? joinEn(scene) : 'a simple background');
+    if(light.length) s += ', lit by ' + joinEn(light);
+    sentences.push(s + '.');
+  }
+
+  // 6) 分類できなかった残り要素
+  const other = phrasesOf((g.other||[]).filter(t=>!['1girl','1boy','2girls','2boys','multiple_girls','multiple_boys','solo','virtual_youtuber','1other','no_humans'].includes(t.name) && !t.name.includes(':') && !t.name.endsWith('_theme') && t.name.length>2), 10);
+  if(other.length) sentences.push('Additional details: ' + other.join(', ') + '.');
+
+  return characterCall(selected) + sentences.join(' ');
 }
 
 function buildNegative(tags, rating){
@@ -442,6 +543,57 @@ function buildNegative(tags, rating){
 }
 
 /* ---------- 生成 ---------- */
+let lastState = null; // {tags, rating, mode, results, candidates, selected:Set}
+
+function mergeCandidates(results){
+  const map = new Map();
+  results.forEach(r=>{
+    (r.characterCandidates||[]).forEach(t=>{
+      const cur = map.get(t.name) || {name:t.name, max:0, count:0};
+      cur.max = Math.max(cur.max, t.score); cur.count++;
+      map.set(t.name, cur);
+    });
+  });
+  return [...map.values()].sort((a,b)=> b.max - a.max).slice(0,8);
+}
+
+function renderOutput(){
+  if(!lastState) return;
+  const {tags, rating, mode, selected} = lastState;
+  const sel = [...selected];
+  const extra = sel.filter(n=>!tags.some(t=>t.name===n))
+    .map(n=>({name:n, character:true, max:1, count:1, weight:99}));
+  const effTags = [...extra, ...tags];
+  $('promptText').value = mode === 'tag'
+    ? buildTagPrompt(effTags, rating, sel)
+    : buildSentencePrompt(effTags, rating, sel);
+  $('negativeText').value = buildNegative(effTags, rating);
+  $('outPrompt').hidden = false;
+  $('outNegative').hidden = false;
+}
+
+function renderCandidates(){
+  const box = $('candBox'), chips = $('candChips');
+  chips.innerHTML = '';
+  if(!lastState || !lastState.candidates.length){ box.hidden = true; return; }
+  box.hidden = false;
+  lastState.candidates.forEach(c=>{
+    const b = document.createElement('button');
+    b.className = 'chip' + (lastState.selected.has(c.name) ? ' on' : '');
+    b.textContent = c.name;
+    const pct = document.createElement('b');
+    pct.textContent = Math.round(c.max*100) + '%' + (c.count>1 ? ' ×' + c.count + '枚' : '');
+    b.append(pct);
+    b.onclick = ()=>{
+      if(lastState.selected.has(c.name)) lastState.selected.delete(c.name);
+      else lastState.selected.add(c.name);
+      renderCandidates();
+      renderOutput();
+    };
+    chips.append(b);
+  });
+}
+
 async function generate(mode){
   if(busy) return;
   if(!images.length){ setStatus('先に画像を添付してください。'); return; }
@@ -467,11 +619,13 @@ async function generate(mode){
     const guarded = guardMinor(tags, rating);
     tags = guarded.tags; rating = guarded.rating;
 
-    const prompt = mode === 'tag' ? buildTagPrompt(tags, rating) : buildSentencePrompt(tags, rating);
-    $('promptText').value = prompt;
-    $('negativeText').value = buildNegative(tags, rating);
-    $('outPrompt').hidden = false;
-    $('outNegative').hidden = false;
+    const candidates = mergeCandidates(results);
+    const selected = new Set(candidates.filter(c=>c.max>=0.75).map(c=>c.name));
+    // モード切替で再生成した場合は、ユーザーが選んだ候補を引き継ぐ
+    if(lastState && lastState.results[0] === results[0]) lastState.selected.forEach(n=>selected.add(n));
+    lastState = { tags, rating, mode, results, candidates, selected };
+    renderCandidates();
+    renderOutput();
 
     const body = $('detailBody'); body.innerHTML = '';
     results.forEach((r,i)=>{
@@ -479,15 +633,33 @@ async function generate(mode){
       const h = document.createElement('h3');
       h.textContent = (i+1) + '枚目 ／ 判定: ' + r.rating.name + '（' + Math.round(r.rating.score*100) + '%）';
       div.append(h);
-      const chips = document.createElement('div'); chips.className='chips';
-      [...r.character, ...r.general].slice(0,60).forEach(t=>{
-        const c = document.createElement('span'); c.className='chip';
-        c.textContent = t.name;
-        const b = document.createElement('b'); b.textContent = Math.round(t.score*100) + '%';
-        c.append(b); chips.append(c);
-      });
-      if(!chips.children.length) chips.textContent = 'タグが検出されませんでした。感度を上げてみてください。';
-      div.append(chips); body.append(div);
+      const all = [...r.character, ...r.general];
+      if(!all.length){
+        const p = document.createElement('p');
+        p.textContent = 'タグが検出されませんでした。感度を上げてみてください。';
+        div.append(p);
+      } else {
+        const groups = groupByCategory(all);
+        const order = ['hair','eyes','expression','feature','body','outfit','accessory','pose','composition','scene','lighting','style','other'];
+        const charTags = all.filter(t=>t.character);
+        const sections = charTags.length ? [['character', charTags]] : [];
+        order.forEach(c=>{ if(groups[c]) sections.push([c, groups[c]]); });
+        sections.forEach(([cat, list])=>{
+          const label = document.createElement('h3');
+          label.textContent = cat === 'character' ? 'キャラクター' : CAT_LABEL[cat];
+          label.style.marginTop = '10px';
+          div.append(label);
+          const chips = document.createElement('div'); chips.className='chips';
+          list.slice(0,40).forEach(t=>{
+            const c = document.createElement('span'); c.className='chip';
+            c.textContent = t.name;
+            const b = document.createElement('b'); b.textContent = Math.round(t.score*100) + '%';
+            c.append(b); chips.append(c);
+          });
+          div.append(chips);
+        });
+      }
+      body.append(div);
     });
     $('detailBox').hidden = false;
     setStatus('生成しました。' + (guarded.guarded ? '（未成年を示す要素と性的要素が重なったため、性的タグは除外しています）' : ''));
