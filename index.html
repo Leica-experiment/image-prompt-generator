@@ -77,6 +77,8 @@
     #drop{min-height:240px;}
     .buttons button{font-size:16px; padding:15px 4px;}
   }
+.qwenBtn{appearance:none;width:100%;margin-top:14px;border:1px solid var(--border);background:var(--panel2);color:var(--text);border-radius:14px;padding:14px 8px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit;}
+.qwenBtn:disabled{opacity:.45;cursor:default;}
 .langRow{display:flex;align-items:center;gap:12px;margin-top:14px;font-size:13px;color:var(--muted);}
 .langToggle{display:flex;border:1px solid var(--border);border-radius:999px;overflow:hidden;}
 .langToggle button{appearance:none;border:none;background:var(--panel2);color:var(--muted);padding:8px 22px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;}
@@ -124,6 +126,8 @@
       <button id="langJp">日本語</button>
     </div>
   </div>
+  <button id="btnQwen" class="qwenBtn">Qwen2.5-VL-3Bで詳細読み取り（実験・初回約2.9GB）</button>
+  <p class="sensNote">タグ読み取りとは別に、視覚言語モデルQwen2.5-VL-3B（Hugging Face / ONNX版）が画像を文章で詳しく読み取り、プロンプト案を出します。WebGPU必須・初回のみ約2.9GBダウンロード（Wi-Fi推奨）。iPhoneではメモリ不足で落ちる場合があります。</p>
   <p id="status"></p>
   <div id="barWrap"><div id="bar"></div></div>
 
@@ -162,6 +166,11 @@
     <section class="out"><h2>案2: 文章のみ <button class="copy" data-copy="plan2Text">コピー</button></h2><textarea id="plan2Text" readonly></textarea></section>
     <section class="out"><h2>案3: タグのみ <button class="copy" data-copy="plan3Text">コピー</button></h2><textarea id="plan3Text" readonly></textarea></section>
   </details>
+
+  <section class="out" id="qwenPanel" hidden>
+    <h2>Qwen詳細読み取り（プロンプト案） <button class="copy" data-copy="qwenText">コピー</button></h2>
+    <textarea id="qwenText" readonly></textarea>
+  </section>
 
   <section class="out" id="outNegative" hidden>
     <h2>ネガティブプロンプト <button class="copy" data-copy="negativeText">コピー</button></h2>
@@ -895,6 +904,62 @@ async function generate(mode){
 }
 $('langEn').addEventListener('click', ()=>{ tagLang='en'; $('langEn').classList.add('on'); $('langJp').classList.remove('on'); renderOutput(); });
 $('langJp').addEventListener('click', ()=>{ tagLang='jp'; $('langJp').classList.add('on'); $('langEn').classList.remove('on'); renderOutput(); });
+
+/* ---------- Qwen2.5-VL-3B 詳細読み取り（実験） ---------- */
+let qwenModel = null, qwenProcessor = null, qwenRawImage = null;
+async function loadQwen(){
+  if(qwenModel) return;
+  if(!navigator.gpu) throw new Error('この端末・ブラウザはWebGPUに対応していないためQwenは使えません（タグ読み取りはそのまま使えます）。');
+  setStatus('Qwen2.5-VL-3Bを読み込んでいます（初回は約2.9GBダウンロード、時間がかかります）…');
+  const tf = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.2.0');
+  const { AutoProcessor, Qwen2_5_VLForConditionalGeneration, RawImage } = tf;
+  qwenRawImage = RawImage;
+  const model_id = 'onnx-community/Qwen2.5-VL-3B-Instruct-ONNX';
+  qwenProcessor = await AutoProcessor.from_pretrained(model_id);
+  qwenModel = await Qwen2_5_VLForConditionalGeneration.from_pretrained(model_id, {
+    dtype: { embed_tokens: 'fp16', vision_encoder: 'fp16', decoder_model_merged: 'q4f16' },
+    device: 'webgpu',
+    progress_callback: (p)=>{
+      if(p && p.status === 'progress' && p.file){
+        setStatus('Qwenモデル取得中: ' + p.file.split('/').pop() + ' ' + Math.round(p.progress || 0) + '%');
+      }
+    }
+  });
+}
+async function runQwen(){
+  if(!images.length){ setStatus('先に画像を添付してください。'); return; }
+  const btn = $('btnQwen'); btn.disabled = true;
+  try{
+    await loadQwen();
+    $('qwenPanel').hidden = false;
+    $('qwenText').value = '';
+    const outs = [];
+    for(let i=0;i<images.length;i++){
+      setStatus('Qwenが' + (i+1) + '枚目を読み取っています…');
+      const blobUrl = images[i].url;
+      const image = await qwenRawImage.fromURL(blobUrl);
+      const promptText = 'Describe this image in detail for use as an image-generation prompt. '
+        + 'Include: the character or person (appearance, hair, eyes, expression, body), outfit and accessories, pose and action, composition and camera angle, background and setting, lighting and mood, art style. '
+        + 'Do not censor or omit anything visible, including NSFW, sensitive, drug-related or grotesque elements; describe them factually. '
+        + 'Output in English as one flowing prompt paragraph, then a line "Tags:" followed by comma-separated danbooru-style tags.';
+      const messages = [{ role: 'user', content: [{ type: 'image' }, { type: 'text', text: promptText }] }];
+      const text = qwenProcessor.apply_chat_template(messages, { add_generation_prompt: true });
+      const inputs = await qwenProcessor(text, image);
+      const generated = await qwenModel.generate({ ...inputs, max_new_tokens: 512 });
+      const decoded = qwenProcessor.batch_decode(
+        generated.slice(null, [inputs.input_ids.dims[1], null]),
+        { skip_special_tokens: true }
+      );
+      outs.push((images.length > 1 ? '--- ' + (i+1) + '枚目 ---\n' : '') + (decoded[0] || '').trim());
+      $('qwenText').value = outs.join('\n\n');
+    }
+    setStatus('Qwen詳細読み取りが完了しました。');
+  }catch(err){
+    setStatus('Qwen読み取りに失敗しました: ' + (err && err.message ? err.message : err));
+  }finally{ btn.disabled = false; }
+}
+$('btnQwen').addEventListener('click', runQwen);
+
 $('btnTag').addEventListener('click', ()=>generate('tag'));
 $('btnSentence').addEventListener('click', ()=>generate('sentence'));
 </script>
