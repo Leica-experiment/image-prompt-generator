@@ -148,7 +148,7 @@
   <details class="fold" id="candBox" hidden>
     <summary>キャラクター判定</summary>
     <p id="charDecided"></p>
-    <div class="addrow" style="margin-top:10px;"><input type="text" id="charSearch" placeholder="キャラクター検索（名前・作品名）" autocomplete="off"></div>
+    <div class="addrow" style="margin-top:10px;"><input type="text" id="charSearch" placeholder="キャラクター検索（ひらがな・名前・作品名）" autocomplete="off"></div><div class="chips" id="charSuggest" style="margin-top:8px;"></div>
     <div id="candTab" hidden>
       <p style="margin-top:10px;">このキャラですか？（押すとプロンプトに追加されます）</p>
       <div class="chips" id="candChips"></div>
@@ -160,13 +160,13 @@
   </details>
   <details class="fold" id="suggestBox" hidden>
     <summary>修正の提案</summary>
-    <p>押すとプロンプト（タグ・文章・日本語・3案すべて）に反映されます。元の読み取りに戻したいときは「修正をリセット」。</p>
+    <p>複数選んで「選択した修正を反映」を押すと、プロンプト（タグ・文章・日本語・3案すべて）にまとめて反映されます。元の読み取りに戻したいときは「修正をリセット」。</p>
     <div class="addrow" style="margin-top:10px;">
       <input type="text" id="fixInput" placeholder="直したい内容を入力（例: 背景を暖色に、座らせて、タバコを持たせて）" autocomplete="off">
       <button id="fixBtn">反映して再出力</button>
     </div>
     <div id="suggestGroups"></div>
-    <p style="margin-top:12px;"><button class="chip" id="suggestReset">修正をリセット</button></p>
+    <p style="margin-top:12px;"><button class="chip" id="suggestApply">選択した修正を反映（0件）</button> <button class="chip" id="suggestReset">修正をリセット</button></p>
   </details>
   <details class="fold" id="editBox" hidden>
     <summary>タグを編集（消す → 拾う → 足す）</summary>
@@ -1641,14 +1641,14 @@ function renderCandidates(){
   });
   // 登録キャラクター一覧（作品別・検索対応）
   const wrap = $('profileChips'); wrap.innerHTML = '';
-  const query = (($('charSearch') && $('charSearch').value) || '').trim().toLowerCase();
+  const query = kanaNorm((($('charSearch') && $('charSearch').value) || '').trim());
   const seriesList = [...new Set(PROFILES.map(m=>m.series))];
   seriesList.forEach(series=>{
     const det = document.createElement('details');
     det.className = 'seriesFold';
     const sum = document.createElement('summary');
     const members = PROFILES.filter(m=>m.series===series)
-      .filter(m=>!query || m.ja.toLowerCase().includes(query) || m.series.toLowerCase().includes(query) || m.tag.toLowerCase().includes(query));
+      .filter(m=>!query || kanaNorm(m.ja).includes(query) || kanaNorm(m.series).includes(query) || m.tag.includes(query));
     if(query && !members.length) return;
     sum.textContent = series + '（' + members.length + '人）';
     if(query) det.open = true;
@@ -1674,7 +1674,29 @@ function renderCandidates(){
 }
 
 
-$('charSearch').addEventListener('input', ()=>{ if(lastState) renderCandidates(); });
+const kanaNorm = t => t.replace(/[\u3041-\u3096]/g, c=>String.fromCharCode(c.charCodeAt(0)+0x60)).toLowerCase();
+$('charSearch').addEventListener('input', ()=>{
+  const q = kanaNorm($('charSearch').value.trim());
+  const box = $('charSuggest'); box.innerHTML = '';
+  if(q){
+    PROFILES.filter(m=>kanaNorm(m.ja).includes(q) || kanaNorm(m.series).includes(q) || m.tag.includes(q))
+      .slice(0,12).forEach(m=>{
+        const b = document.createElement('button');
+        b.className = 'chip';
+        b.textContent = m.ja + '（' + m.series + '）';
+        b.onclick = ()=>{
+          if(!lastState) return;
+          lastState.manualChar = true;
+          selectCharacter(m.tag);
+          renderCandidates();
+          renderOutput();
+          showReoutput();
+        };
+        box.append(b);
+      });
+  }
+  if(lastState) renderCandidates();
+});
 const SUGGEST_GROUPS = [
   { title:'背景を変える', removeCats:['scene'], items:[
     ['暖色系（夕焼け）',['sunset','orange_sky','outdoors']],
@@ -1896,6 +1918,576 @@ const FIX_RULES = [
   [/猫/, {}, ['cat']],
   [/犬/, {}, ['dog']],
 ];
+const JP_TERMS = [
+['ギターケース',['guitar_case','instrument_case']],
+['楽器ケース',['instrument_case']],
+['ギター',['guitar']],
+['エレキギター',['electric_guitar']],
+['アコースティックギター',['acoustic_guitar']],
+['ベースギター',['bass_guitar']],
+['ピアノ',['piano']],
+['キーボード',['keyboard_(instrument)']],
+['ドラム',['drum','drumsticks']],
+['バイオリン',['violin']],
+['トランペット',['trumpet']],
+['フルート',['flute']],
+['マイク',['microphone']],
+['ヘッドホン',['headphones']],
+['イヤホン',['earphones','earbuds']],
+['スピーカー',['speaker']],
+['アンプ',['amplifier']],
+['剣',['sword']],
+['刀',['katana']],
+['槍',['spear','polearm']],
+['斧',['axe']],
+['弓矢',['bow_(weapon)']],
+['弓',['bow_(weapon)']],
+['銃',['gun']],
+['ピストル',['handgun']],
+['ライフル',['rifle']],
+['ショットガン',['shotgun']],
+['ナイフ',['knife']],
+['短剣',['dagger']],
+['杖',['staff','wand']],
+['魔法の杖',['wand']],
+['盾',['shield']],
+['鎧',['armor']],
+['兜',['helmet']],
+['王冠',['crown']],
+['ティアラ',['tiara']],
+['傘',['umbrella']],
+['日傘',['parasol']],
+['本',['book']],
+['開いた本',['open_book']],
+['ノート',['notebook']],
+['手紙',['letter']],
+['封筒',['envelope']],
+['スマホ',['smartphone','cellphone']],
+['携帯電話',['cellphone']],
+['電話',['phone']],
+['カメラ',['camera']],
+['ビデオカメラ',['video_camera']],
+['パソコン',['computer','laptop']],
+['ノートパソコン',['laptop']],
+['タブレット',['tablet_pc']],
+['時計',['clock']],
+['腕時計',['wristwatch']],
+['懐中時計',['pocket_watch']],
+['眼鏡',['glasses']],
+['サングラス',['sunglasses']],
+['ゴーグル',['goggles']],
+['マスク',['mask']],
+['帽子',['hat']],
+['キャップ',['baseball_cap','baseball_cap']],
+['ベレー帽',['beret']],
+['麦わら帽子',['straw_hat']],
+['魔女帽子',['witch_hat']],
+['フード',['hood']],
+['マフラー',['scarf']],
+['スカーフ',['scarf']],
+['手袋',['gloves']],
+['ベルト',['belt']],
+['ネクタイ',['necktie']],
+['リボン',['ribbon']],
+['蝶ネクタイ',['bowtie']],
+['チョーカー',['choker']],
+['ネックレス',['necklace']],
+['イヤリング',['earrings']],
+['ピアス',['earrings','ear_piercing']],
+['ブレスレット',['bracelet']],
+['指輪',['ring']],
+['花束',['bouquet']],
+['花',['flower']],
+['バラ',['rose']],
+['桜',['cherry_blossoms']],
+['ひまわり',['sunflower']],
+['チューリップ',['tulip']],
+['花冠',['flower_wreath','head_wreath']],
+['葉っぱ',['leaf']],
+['木',['tree']],
+['椅子',['chair']],
+['机',['desk','table']],
+['テーブル',['table']],
+['ベッド',['bed']],
+['ソファ',['couch']],
+['窓',['window']],
+['ドア',['door']],
+['鏡',['mirror']],
+['ランプ',['lamp']],
+['ろうそく',['candle']],
+['観葉植物',['plant','potted_plant']],
+['枕',['pillow']],
+['毛布',['blanket']],
+['ぬいぐるみ',['stuffed_toy']],
+['テディベア',['teddy_bear']],
+['風船',['balloon']],
+['ボール',['ball']],
+['おもちゃ',['toy']],
+['鍵',['key']],
+['錠前',['padlock']],
+['鎖',['chain']],
+['縄',['rope']],
+['ロープ',['rope']],
+['紐',['string']],
+['リード',['leash']],
+['首輪',['collar']],
+['バッグ',['bag']],
+['リュック',['backpack']],
+['ランドセル',['randoseru','backpack']],
+['ショルダーバッグ',['shoulder_bag']],
+['ハンドバッグ',['handbag']],
+['スーツケース',['suitcase']],
+['ブリーフケース',['briefcase']],
+['財布',['wallet']],
+['コイン',['coin']],
+['お金',['money']],
+['宝石',['gem']],
+['真珠',['pearl_necklace']],
+['コーヒー',['coffee_cup','coffee']],
+['紅茶',['tea','teacup']],
+['お茶',['tea']],
+['ジュース',['juice']],
+['ミルク',['milk']],
+['牛乳',['milk']],
+['ケーキ',['cake']],
+['クッキー',['cookie']],
+['チョコレート',['chocolate']],
+['キャンディ',['candy']],
+['アイス',['ice_cream']],
+['パン',['bread']],
+['りんご',['apple']],
+['いちご',['strawberry']],
+['さくらんぼ',['cherry']],
+['ぶどう',['grapes']],
+['レモン',['lemon']],
+['オレンジ',['orange_(fruit)']],
+['バナナ',['banana']],
+['ピザ',['pizza']],
+['ハンバーガー',['burger']],
+['寿司',['sushi']],
+['ラーメン',['ramen']],
+['たこ焼き',['takoyaki']],
+['おにぎり',['onigiri']],
+['猫',['cat']],
+['犬',['dog']],
+['うさぎ',['rabbit']],
+['鳥',['bird']],
+['カラス',['crow']],
+['蝶',['butterfly']],
+['魚',['fish']],
+['金魚',['goldfish']],
+['馬',['horse']],
+['狼',['wolf']],
+['狐',['fox']],
+['熊',['bear']],
+['パンダ',['panda']],
+['ペンギン',['penguin']],
+['車',['car']],
+['バイク',['motorcycle']],
+['自転車',['bicycle']],
+['電車',['train']],
+['飛行機',['airplane']],
+['船',['ship']],
+['ボート',['boat']],
+['タバコ',['cigarette','smoking']],
+['煙草',['cigarette','smoking']],
+['葉巻',['cigar']],
+['ライター',['lighter']],
+['灰皿',['ashtray']],
+['ビール',['beer','alcohol']],
+['ワイン',['wine','alcohol']],
+['日本酒',['sake','alcohol']],
+['シャンパン',['champagne','alcohol']],
+['カクテル',['cocktail','alcohol']],
+['ウイスキー',['whiskey','alcohol']],
+['酒瓶',['bottle','alcohol']],
+['注射器',['syringe']],
+['錠剤',['pill']],
+['薬',['pill']],
+['包帯',['bandages']],
+['絆創膏',['bandaid']],
+['血',['blood']],
+['出血',['blood','injury']],
+['傷跡',['scar']],
+['あざ',['bruise']],
+['涙',['tears']],
+['汗',['sweat']],
+['よだれ',['drooling','saliva']],
+['ドレス',['dress']],
+['ワンピース',['dress']],
+['イブニングドレス',['evening_gown']],
+['ウェディングドレス',['wedding_dress']],
+['着物',['kimono']],
+['浴衣',['yukata']],
+['メイド服',['maid','maid_headdress']],
+['制服',['school_uniform']],
+['セーラー服',['serafuku','sailor_collar']],
+['ブレザー',['blazer']],
+['スーツ',['suit']],
+['タキシード',['tuxedo']],
+['パーカー',['hoodie']],
+['セーター',['sweater']],
+['カーディガン',['cardigan']],
+['シャツ',['shirt']],
+['ブラウス',['blouse']],
+['Tシャツ',['t-shirt']],
+['タンクトップ',['tank_top']],
+['キャミソール',['camisole']],
+['チューブトップ',['tube_top']],
+['クロップトップ',['crop_top']],
+['ジャケット',['jacket']],
+['コート',['coat']],
+['スカート',['skirt']],
+['ミニスカート',['miniskirt']],
+['ロングスカート',['long_skirt']],
+['プリーツスカート',['pleated_skirt']],
+['ズボン',['pants']],
+['ジーンズ',['jeans']],
+['ショートパンツ',['shorts']],
+['短パン',['short_shorts']],
+['水着',['swimsuit']],
+['ビキニ',['bikini']],
+['スクール水着',['school_swimsuit']],
+['競泳水着',['competition_swimsuit']],
+['ランジェリー',['lingerie']],
+['下着',['underwear']],
+['ブラジャー',['bra']],
+['パンツ',['panties']],
+['ストッキング',['thighhighs']],
+['タイツ',['pantyhose']],
+['ニーハイ',['thighhighs']],
+['靴下',['socks']],
+['靴',['shoes']],
+['ブーツ',['boots']],
+['ハイヒール',['high_heels']],
+['スニーカー',['sneakers']],
+['サンダル',['sandals']],
+['裸足',['barefoot']],
+['全裸',['nude','completely_nude','uncensored']],
+['裸',['nude','uncensored']],
+['トップレス',['topless','uncensored']],
+['ボトムレス',['bottomless','uncensored']],
+['谷間',['cleavage']],
+['へそ出し',['midriff','navel']],
+['肩出し',['bare_shoulders']],
+['太もも',['thighs']],
+['バニーガール',['playboy_bunny','rabbit_ears']],
+['猫耳',['cat_ears','animal_ears']],
+['犬耳',['dog_ears','animal_ears']],
+['狐耳',['fox_ears','animal_ears']],
+['うさ耳',['rabbit_ears','animal_ears']],
+['獣耳',['animal_ears']],
+['角',['horns']],
+['悪魔の角',['demon_horns','horns']],
+['翼',['wings']],
+['悪魔の翼',['demon_wings','wings']],
+['天使の翼',['angel_wings','wings']],
+['光輪',['halo']],
+['しっぽ',['tail']],
+['悪魔の尻尾',['demon_tail']],
+['牙',['fang']],
+['八重歯',['fang']],
+['ほくろ',['mole']],
+['そばかす',['freckles']],
+['タトゥー',['tattoo']],
+['入れ墨',['tattoo']],
+['ロングヘア',['long_hair']],
+['ショートヘア',['short_hair']],
+['ミディアムヘア',['medium_hair']],
+['ツインテール',['twintails']],
+['ポニーテール',['ponytail']],
+['サイドポニー',['side_ponytail']],
+['三つ編み',['braid']],
+['おさげ',['twin_braids']],
+['ボブ',['bob_cut']],
+['姫カット',['hime_cut']],
+['お団子',['hair_bun']],
+['ツインお団子',['double_bun']],
+['アホ毛',['ahoge']],
+['前髪ぱっつん',['blunt_bangs']],
+['ぱっつん',['blunt_bangs']],
+['デコ出し',['forehead']],
+['黒髪',['black_hair']],
+['茶髪',['brown_hair']],
+['金髪',['blonde_hair']],
+['赤髪',['red_hair']],
+['ピンク髪',['pink_hair']],
+['青髪',['blue_hair']],
+['水色髪',['aqua_hair']],
+['緑髪',['green_hair']],
+['紫髪',['purple_hair']],
+['白髪',['white_hair']],
+['銀髪',['grey_hair']],
+['灰髪',['grey_hair']],
+['オレンジ髪',['orange_hair']],
+['グラデーション髪',['gradient_hair']],
+['メッシュ',['streaked_hair']],
+['青い瞳',['blue_eyes']],
+['赤い瞳',['red_eyes']],
+['緑の瞳',['green_eyes']],
+['紫の瞳',['purple_eyes']],
+['ピンクの瞳',['pink_eyes']],
+['黄色い瞳',['yellow_eyes']],
+['茶色い瞳',['brown_eyes']],
+['灰色の瞳',['grey_eyes']],
+['オッドアイ',['heterochromia']],
+['笑顔',['smile']],
+['微笑み',['smile']],
+['大笑い',['laughing','open_mouth']],
+['泣く',['crying','tears']],
+['涙目',['tears','tears']],
+['照れ',['blush']],
+['赤面',['blush']],
+['怒り',['angry']],
+['怒った顔',['angry']],
+['真剣な顔',['serious']],
+['無表情',['expressionless']],
+['眠そう',['sleepy']],
+['眠る',['sleeping','closed_eyes']],
+['目を閉じる',['closed_eyes']],
+['ウインク',['one_eye_closed','one_eye_closed']],
+['口を開ける',['open_mouth']],
+['舌出し',['tongue_out']],
+['あっかんべー',['tongue_out']],
+['驚く',['surprised']],
+['困り顔',['worried']],
+['ジト目',['jitome']],
+['つり目',['tsurime']],
+['たれ目',['tareme']],
+['三白眼',['sanpaku']],
+['立つ',['standing']],
+['座る',['sitting']],
+['椅子に座る',['sitting']],
+['寝転ぶ',['lying']],
+['仰向け',['lying','on_back']],
+['うつ伏せ',['lying','on_stomach']],
+['膝立ち',['kneeling']],
+['正座',['seiza']],
+['しゃがむ',['squatting']],
+['歩く',['walking']],
+['走る',['running']],
+['ジャンプ',['jumping']],
+['手を振る',['waving']],
+['両手を上げる',['arms_up']],
+['片手を上げる',['arm_up']],
+['ピース',['v']],
+['指ハート',['finger_heart']],
+['ハートポーズ',['heart_hands']],
+['腕組み',['crossed_arms']],
+['頬杖',['head_rest']],
+['振り返る',['looking_back']],
+['後ろ姿',['from_behind']],
+['横顔',['profile','from_side']],
+['全身',['full_body']],
+['上半身',['upper_body']],
+['顔アップ',['close-up','portrait']],
+['上から',['from_above']],
+['下から',['from_below']],
+['カメラ目線',['looking_at_viewer']],
+['背負う',['carrying','carrying_over_shoulder']],
+['抱える',['holding','carrying']],
+['抱く',['hug']],
+['持つ',['holding']],
+['持たせる',['holding']],
+['担ぐ',['carrying_over_shoulder']],
+['かぶる',['hat']],
+['夕焼け',['sunset','orange_sky','outdoors']],
+['夕方',['sunset','evening']],
+['青空',['blue_sky','outdoors']],
+['夜空',['night_sky','starry_sky','outdoors']],
+['星空',['starry_sky','night']],
+['夜',['night']],
+['昼',['day']],
+['朝',['morning']],
+['白背景',['white_background','simple_background']],
+['黒背景',['black_background']],
+['室内',['indoors']],
+['部屋',['indoors']],
+['屋外',['outdoors']],
+['海辺',['beach','outdoors']],
+['海',['ocean','beach']],
+['プール',['pool']],
+['森',['forest','outdoors']],
+['山',['mountain']],
+['街並み',['cityscape','outdoors']],
+['街',['cityscape']],
+['学校',['school']],
+['教室',['classroom']],
+['カフェ',['cafe']],
+['図書館',['library']],
+['駅',['train_station']],
+['公園',['park']],
+['神社',['shrine']],
+['城',['castle']],
+['ステージ',['stage']],
+['雨',['rain']],
+['雪',['snow']],
+['曇り',['cloudy_sky']],
+['虹',['rainbow']],
+['逆光',['backlighting']],
+['月',['moon','full_moon']],
+['太陽',['sun']],
+['雲',['cloud']],
+['星',['starry_sky']],
+['巨乳',['large_breasts']],
+['貧乳',['small_breasts']],
+['筋肉質',['muscular']],
+['高身長',['tall']],
+['小柄',['petite']],
+['褐色肌',['dark_skin']],
+['色白',['pale_skin']],
+['写実的',['realistic']],
+['写真風',['photorealistic']],
+['スケッチ',['sketch']],
+['ちびキャラ',['chibi']],
+['ドット絵',['pixelated']],
+['モノクロ',['monochrome']],
+['セピア',['sepia']],
+['二人',['2girls']],
+['三人',['3girls']],
+['男の子',['1boy']],
+['女の子',['1girl']],
+['複数人',['multiple_girls']],
+['一人',['solo']],
+['学生鞄',['school_bag']],
+['相合傘',['shared_umbrella','umbrella']],
+['提灯',['lantern']],
+['ランタン',['lantern']],
+['櫛',['comb']],
+['歯ブラシ',['toothbrush']],
+['タオル',['towel']],
+['急須',['teapot']],
+['湯呑み',['teacup']],
+['マグカップ',['coffee_mug','mug']],
+['箸',['chopsticks']],
+['飴',['candy','lollipop']],
+['ロリポップ',['lollipop']],
+['袴',['hakama']],
+['巫女',['miko']],
+['シスター',['nun','habit']],
+['修道女',['nun','habit']],
+['トレンチコート',['trench_coat']],
+['レインコート',['raincoat']],
+['レギンス',['leggings']],
+['ローファー',['loafers']],
+['カチューシャ',['hairband']],
+['ヘアピン',['hairclip']],
+['眼帯',['eyepatch']],
+['レオタード',['leotard']],
+['体操服',['gym_uniform']],
+['ブルマ',['buruma']],
+['裸エプロン',['naked_apron']],
+['裸シャツ',['naked_shirt']],
+['タオル巻き',['naked_towel']],
+['透け服',['see-through']],
+['破れた服',['torn_clothes']],
+['濡れた服',['wet_clothes','wet']],
+['肩紐ずり落ち',['strap_slip']],
+['パンチラ',['pantyshot','upskirt']],
+['胸チラ',['downblouse']],
+['教室',['classroom','chalkboard']],
+['レストラン',['restaurant']],
+['路地',['alley']],
+['屋上',['rooftop']],
+['寺',['temple']],
+['教会',['church']],
+['寝室',['bedroom','bed']],
+['台所',['kitchen']],
+['風呂',['bathroom']],
+['バス停',['bus_stop']],
+['コンビニ',['convenience_store']],
+['朝焼け',['sunrise','dawn']],
+['花火',['fireworks']],
+['階段',['stairs']],
+['橋',['bridge']],
+['川',['river']],
+['湖',['lake']],
+['島',['island']],
+['砂漠',['desert']],
+['花畑',['flower_field']],
+['水中',['underwater']],
+['煙',['smoke']],
+['霧',['fog']],
+['木漏れ日',['sunlight']],
+['日差し',['sunlight']],
+['月明かり',['moonlight']],
+['ネオン',['neon_lights']],
+['水たまり',['puddle']],
+['踊る',['dancing']],
+['伸び',['stretching']],
+['あくび',['yawning']],
+['指差し',['pointing']],
+['拍手',['clapping']],
+['祈る',['praying']],
+['お辞儀',['bowing']],
+['首傾げ',['head_tilt']],
+['見上げる',['looking_up']],
+['見下ろす',['looking_down']],
+['怖がる',['scared']],
+['緊張',['nervous']],
+['ハート目',['heart-shaped_pupils']],
+['キラキラ目',['sparkling_eyes']],
+['虚ろ目',['empty_eyes']],
+['女の子座り',['wariza']],
+['脚組み',['crossed_legs']],
+['脚上げ',['leg_up']],
+['開脚',['spread_legs']],
+['体育座り',['knees_up']],
+['後ろ手',['arms_behind_back']],
+['顔隠し',['covering_face']],
+['敬礼',['salute']],
+['抱きつく',['hug']],
+['手繋ぎ',['holding_hands']],
+['頭撫で',['headpat']],
+['お姫様抱っこ',['princess_carry']],
+['おんぶ',['piggyback']],
+['肩車',['shoulder_carry','sitting_on_shoulder']],
+['膝枕',['lap_pillow']],
+['馬乗り',['straddling']],
+['乳首',['nipples']],
+['無修正',['uncensored']],
+['モザイク',['mosaic_censoring','censored']],
+['パイプ',['smoking_pipe']],
+['酔う',['drunk','blush']],
+['縫い目',['stitches']],
+['切断',['severed_limb']],
+['グロ',['guro']],
+['拷問',['torture']],
+['縛る',['bound','rope']],
+['猿ぐつわ',['gag','gagged']],
+['目隠し',['blindfold']],
+['手錠',['handcuffs']],
+['骸骨',['skull','skeleton']],
+['ゾンビ',['zombie']],
+['吸血鬼',['vampire']],
+['悪魔',['demon']],
+['天使',['angel']],
+['幽霊',['ghost']],
+['妊婦',['pregnant']],
+['鎌',['scythe']],
+['侍',['samurai']],
+['忍者',['ninja']],
+['魔女',['witch']],
+['魔法少女',['magical_girl']],
+['歌う',['singing','microphone']],
+['スケボー',['skateboard']],
+['釣り竿',['fishing_rod']],
+['聴診器',['stethoscope']],
+['車椅子',['wheelchair']],
+['ギプス',['cast']],
+['咥える',['mouth_hold']],
+['肩にかける',['carrying_over_shoulder']],
+['脇に抱える',['carrying_under_arm']],
+['頭に乗せる',['object_on_head']],
+['めくる',['clothes_lift']],
+['スカートめくり',['skirt_lift']],
+['脱がせる',['undressing']],
+['肩に羽織る',['jacket_on_shoulders']],
+['剣を背負う',['sword_on_back','weapon_on_back']],
+['盾を背負う',['shield_on_back']],
+['猫を頭に',['cat_on_head']],
+['猫を肩に',['cat_on_shoulder']],
+];
 function applyFixText(){
   if(!lastState) return;
   const text = $('fixInput').value.trim();
@@ -1903,8 +2495,28 @@ function applyFixText(){
   lastState.lastChanged = new Set();
   lastState.lastRemoved = new Set();
   let applied = 0;
+  // 用語辞書: 長い語から優先してマッチし、消費した部分は再マッチしない
+  // （例: ギターケースを背負う → guitar_case + carrying。ギター単体には二重マッチしない）
+  let rest = text;
+  const sorted = [...JP_TERMS].sort((a,b)=>b[0].length-a[0].length);
+  sorted.forEach(([word, addTags])=>{
+    const idx = rest.indexOf(word);
+    if(idx < 0) return;
+    const after = rest.slice(idx + word.length, idx + word.length + 8);
+    if(/を消|消して|なし|無し|外して|外す|取って|除去|やめて/.test(after)){
+      addTags.forEach(n=>{
+        lastState.lastRemoved.add(n);
+        if(lastState.added.includes(n)) lastState.added = lastState.added.filter(x=>x!==n);
+        else lastState.removed.add(n);
+      });
+    } else {
+      applyTransformSilent({}, addTags);
+    }
+    applied++;
+    rest = rest.slice(0, idx) + '　'.repeat(word.length) + rest.slice(idx + word.length);
+  });
   FIX_RULES.forEach(([re, group, addTags])=>{
-    if(re.test(text)){ applyTransformSilent(group, addTags); applied++; }
+    if(re.test(rest)){ applyTransformSilent(group, addTags); applied++; }
   });
   if(!applied){
     setStatus('入力から修正内容を読み取れませんでした。下のボタンから選ぶか、言い方を変えてみてください。');
@@ -1936,6 +2548,11 @@ function applyTransformSilent(group, addTags){
   const removed = lastState.removed;
   const added = lastState.added.map(n=>({name:n, max:1, count:1, weight:50}));
   lastState.effTags = [...added, ...lastState.tags.filter(t=>!removed.has(t.name))];
+}
+const pendingSuggest = new Map();
+function updateSuggestApplyBtn(){
+  const btn = $('suggestApply');
+  if(btn) btn.textContent = '選択した修正を反映（' + pendingSuggest.size + '件）';
 }
 function renderSuggest(){
   const wrap = $('suggestGroups');
@@ -1970,9 +2587,15 @@ function renderSuggest(){
     const chips = document.createElement('div'); chips.className = 'chips';
     g.items.forEach(([label, addTags])=>{
       const b = document.createElement('button');
-      b.className = 'chip';
+      const key = g.title + ':' + label;
+      b.className = 'chip' + (pendingSuggest.has(key) ? ' on' : '');
       b.textContent = label;
-      b.onclick = ()=>applyTransform(g, addTags);
+      b.onclick = ()=>{
+        if(pendingSuggest.has(key)) pendingSuggest.delete(key);
+        else pendingSuggest.set(key, {group:g, addTags});
+        b.classList.toggle('on');
+        updateSuggestApplyBtn();
+      };
       chips.append(b);
     });
     wrap.append(chips);
@@ -1980,6 +2603,16 @@ function renderSuggest(){
 }
 $('fixBtn').addEventListener('click', applyFixText);
 $('fixInput').addEventListener('keydown', e=>{ if(e.key==='Enter') applyFixText(); });
+$('suggestApply').addEventListener('click', ()=>{
+  if(!lastState || !pendingSuggest.size) return;
+  lastState.lastChanged = new Set();
+  lastState.lastRemoved = new Set();
+  pendingSuggest.forEach(({group, addTags})=> applyTransformSilent(group, addTags));
+  pendingSuggest.clear();
+  updateSuggestApplyBtn();
+  renderOutput();
+  showReoutput();
+});
 $('suggestReset').addEventListener('click', ()=>{
   if(!lastState) return;
   lastState.removed = new Set();
@@ -2085,9 +2718,10 @@ async function generate(mode){
     } else if(lastState && lastState.results[0] === results[0] && lastState.manualChar){
       selected.clear(); lastState.selected.forEach(n=>selected.add(n));
     }
-    const keepEdit = (lastState && lastState.results[0] === results[0])
-      ? { removed: lastState.removed, added: lastState.added, manualChar: lastState.manualChar } : {};
-    lastState = { tags, rating, mode, results, candidates: candidates.filter(c=>c.max >= 0.80), selected, removed: keepEdit.removed || new Set(), added: keepEdit.added || [], manualChar: keepEdit.manualChar || !!preselectedChar };
+    const keepEdit = lastState
+      ? { removed: lastState.removed, added: lastState.added, manualChar: lastState.manualChar,
+          lastChanged: lastState.lastChanged, lastRemoved: lastState.lastRemoved } : {};
+    lastState = { tags, rating, mode, results, candidates: candidates.filter(c=>c.max >= 0.80), selected, removed: keepEdit.removed || new Set(), added: keepEdit.added || [], manualChar: keepEdit.manualChar || !!preselectedChar, lastChanged: keepEdit.lastChanged, lastRemoved: keepEdit.lastRemoved };
     if(preselectedChar) selectCharacter(preselectedChar);
     renderCandidates();
     renderOutput();
