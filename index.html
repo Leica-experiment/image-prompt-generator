@@ -109,8 +109,12 @@
 
   <section class="cand" id="candBox" hidden>
     <h2>キャラクター候補</h2>
-    <p>名前の候補を広めに拾っています。合っているものを選ぶと <code>character:</code> 呼び出しとしてプロンプトに入ります。もう一度押すと外れます。</p>
+    <p>モデルが拾った候補と、ぶいすぽっ！メンバーの外観マッチ候補を表示します。選ぶと <code>character:</code> 呼び出しとしてプロンプトに入ります。もう一度押すと外れます。</p>
     <div class="chips" id="candChips"></div>
+    <details id="vspoList" style="margin-top:14px;border:none;padding:0;background:none;">
+      <summary>ぶいすぽっ！メンバーから選ぶ（全25名）</summary>
+      <div class="chips" id="vspoChips" style="margin-top:10px;"></div>
+    </details>
   </section>
 
   <section class="out" id="outPrompt" hidden>
@@ -542,6 +546,46 @@ function buildNegative(tags, rating){
   return [...new Set(neg)].join(', ');
 }
 
+
+/* ---------- ぶいすぽっ！メンバー外観プロフィール ----------
+   WDモデルはぶいすぽっ！メンバーを学習していないため、髪色・瞳・特徴タグとの
+   外観マッチで候補を出す。traits: [タグ名, 重み] */
+const VSPO = [
+  {ja:'花芽すみれ', tag:'kaga_sumire', traits:[['grey_hair',3],['silver_hair',3],['white_hair',2],['short_hair',2],['bob_cut',2],['aqua_eyes',3],['blue_eyes',2],['mole_under_eye',3],['mole',2]]},
+  {ja:'花芽なずな', tag:'kaga_nazuna', traits:[['brown_hair',3],['black_hair',2],['pink_hair',2],['two-tone_hair',3],['multicolored_hair',2],['long_hair',2],['twintails',2],['aqua_eyes',3],['blue_eyes',2]]},
+  {ja:'小雀とと', tag:'kogara_toto', traits:[['blonde_hair',3],['twin_braids',3],['braid',2],['wavy_hair',1],['red_eyes',3],['hat',2],['cap',2],['ribbon',1]]},
+  {ja:'一ノ瀬うるは', tag:'ichinose_uruha', traits:[['black_hair',3],['streaked_hair',2],['blue_hair',1],['medium_hair',2],['braid',2],['purple_eyes',3],['choker',2],['hoodie',1],['jacket',1]]},
+  {ja:'胡桃のあ', tag:'kurumi_noah', traits:[['blonde_hair',3],['short_hair',2],['wavy_hair',1],['double_bun',2],['twintails',1],['green_eyes',3],['fangs',3],['fang',2],['hair_ornament',1]]},
+  {ja:'兎咲ミミ', tag:'tosaki_mimi', traits:[['purple_hair',3],['grey_hair',2],['silver_hair',2],['pink_hair',2],['gradient_hair',2],['long_hair',2],['twintails',1],['pink_eyes',3],['purple_eyes',2],['bunny_ears',2],['hairband',2],['ribbon',1]]},
+  {ja:'空澄セナ', tag:'asumi_sena', traits:[['grey_hair',3],['silver_hair',2],['pink_hair',2],['streaked_hair',2],['twintails',2],['pink_eyes',3],['hat',2],['cap',2],['demon_wings',1],['tail',1],['cross_hair_ornament',2],['hair_ornament',1]]},
+  {ja:'橘ひなの', tag:'tachibana_hinano', traits:[['pink_hair',3],['brown_hair',3],['two-tone_hair',3],['split-color_hair',3],['multicolored_hair',2],['long_hair',2],['twintails',1],['blue_eyes',3],['ribbon',2],['hair_bow',2]]},
+  {ja:'英リサ', tag:'hanabusa_lisa', traits:[['blonde_hair',3],['green_hair',1],['long_hair',2],['blue_eyes',3],['aqua_eyes',1],['dress',1],['frills',1],['hair_ornament',1]]},
+  {ja:'如月れん', tag:'kisaragi_ren_(vspo!)', traits:[['black_hair',3],['brown_hair',1],['gradient_hair',2],['red_hair',1],['short_hair',2],['medium_hair',1],['red_eyes',3],['glasses',2],['earrings',1]]},
+  {ja:'神成きゅぴ', tag:'kaminari_qpi', traits:[['blonde_hair',3],['long_hair',2],['twintails',2],['wavy_hair',1],['orange_eyes',3],['yellow_eyes',2],['dark_skin',3],['tan',2],['hair_ornament',1]]},
+  {ja:'八雲べに', tag:'yakumo_beni', traits:[['green_hair',3],['aqua_hair',2],['long_hair',2],['purple_eyes',3],['mole',2],['earrings',1],['necklace',1],['dress',1]]},
+  {ja:'藍沢エマ', tag:'aizawa_ema', traits:[['blonde_hair',3],['blue_hair',2],['gradient_hair',3],['multicolored_hair',2],['long_hair',2],['blue_eyes',3],['aqua_eyes',2],['choker',1],['dress',1],['cat_earrings',2]]},
+  {ja:'紫宮るな', tag:'shinomiya_runa', traits:[['purple_hair',3],['short_hair',2],['yellow_eyes',3],['orange_eyes',1],['ribbon',2],['hair_ornament',2],['ghost_hair_ornament',3],['cardigan',1],['dress',1]]},
+  {ja:'猫汰つな', tag:'nekota_tsuna', traits:[['red_hair',3],['orange_hair',1],['long_hair',2],['orange_eyes',3],['red_eyes',1],['cat_ears',2],['hoodie',2],['fang',1],['goggles',2]]},
+  {ja:'白波らむね', tag:'shiranami_ramune', traits:[['blue_hair',3],['aqua_hair',2],['white_hair',1],['streaked_hair',2],['medium_hair',2],['braid',2],['orange_eyes',3],['red_eyes',2],['heart_hair_ornament',2],['hair_ornament',1],['earrings',1]]},
+  {ja:'小森めと', tag:'komori_met', traits:[['grey_hair',3],['blonde_hair',2],['two-tone_hair',2],['medium_hair',2],['purple_eyes',3],['facial_mark',3],['hat',2],['cat_ears',1],['hair_ornament',1],['flat_chest',1]]},
+  {ja:'夢野あかり', tag:'yumeno_akari', traits:[['pink_hair',3],['red_hair',2],['short_hair',2],['wavy_hair',1],['double_bun',2],['ahoge',2],['pink_eyes',3],['beret',2],['hat',1],['ribbon',1]]},
+  {ja:'夜乃くろむ', tag:'yano_kuromu', traits:[['blue_hair',3],['aqua_hair',2],['long_hair',2],['twintails',2],['eyepatch',3],['blue_eyes',2],['yellow_eyes',1],['heterochromia',1]]},
+  {ja:'紡木こかげ', tag:'tsumugi_kokage', traits:[['blue_hair',3],['gradient_hair',2],['short_hair',2],['blue_eyes',3],['grey_eyes',1],['hair_bow',2],['ribbon',1],['flower',1],['hair_ornament',1]]},
+  {ja:'千燈ゆうひ', tag:'sendo_yuuhi', traits:[['brown_hair',3],['short_hair',2],['hair_rings',3],['hair_ornament',1],['red_eyes',3],['necktie',2],['sweater',1],['jacket',1],['plaid_skirt',2],['skirt',1]]},
+  {ja:'蝶屋はなび', tag:'choya_hanabi', traits:[['black_hair',3],['streaked_hair',2],['red_hair',1],['ponytail',3],['long_hair',2],['yellow_eyes',3],['mole_under_eye',2],['mole',1],['glasses',1]]},
+  {ja:'甘結もか', tag:'amayui_moka_(vspo!)', traits:[['pink_hair',3],['brown_hair',2],['long_hair',2],['twin_braids',3],['braid',2],['grey_eyes',3],['hood',2],['hood_up',2],['dress',1],['flower',1]]},
+  {ja:'銀城サイネ', tag:'ginjo_saine', traits:[['silver_hair',3],['white_hair',2],['grey_hair',2],['blue_hair',1],['long_hair',2],['ahoge',1],['braid',1],['yellow_eyes',3],['orange_eyes',1],['mole_under_eye',2],['fang',2],['headband',1],['choker',1]]},
+  {ja:'龍巻ちせ', tag:'tatsumaki_chise', traits:[['brown_hair',3],['gradient_hair',2],['long_hair',2],['two_side_up',3],['twintails',2],['green_eyes',3],['horns',2],['dragon_horns',3],['hairband',1],['choker',1],['hair_ornament',1]]},
+];
+function matchVspo(tags){
+  const scoreOf = new Map(tags.map(t=>[t.name, t.max]));
+  return VSPO.map(m=>{
+    let got = 0, total = 0;
+    m.traits.forEach(([name,w])=>{ total += w; got += w * (scoreOf.get(name) || 0); });
+    return { name:m.tag, label:m.ja + '（ぶいすぽっ！）', max: total ? got/total : 0, vspo:true };
+  }).filter(c=>c.max >= 0.22).sort((a,b)=>b.max-a.max).slice(0,5);
+}
+
 /* ---------- 生成 ---------- */
 let lastState = null; // {tags, rating, mode, results, candidates, selected:Set}
 
@@ -575,12 +619,12 @@ function renderOutput(){
 function renderCandidates(){
   const box = $('candBox'), chips = $('candChips');
   chips.innerHTML = '';
-  if(!lastState || !lastState.candidates.length){ box.hidden = true; return; }
+  if(!lastState){ box.hidden = true; return; }
   box.hidden = false;
   lastState.candidates.forEach(c=>{
     const b = document.createElement('button');
     b.className = 'chip' + (lastState.selected.has(c.name) ? ' on' : '');
-    b.textContent = c.name;
+    b.textContent = c.label || c.name;
     const pct = document.createElement('b');
     pct.textContent = Math.round(c.max*100) + '%' + (c.count>1 ? ' ×' + c.count + '枚' : '');
     b.append(pct);
@@ -591,6 +635,20 @@ function renderCandidates(){
       renderOutput();
     };
     chips.append(b);
+  });
+  const vchips = $('vspoChips');
+  vchips.innerHTML = '';
+  VSPO.forEach(m=>{
+    const b = document.createElement('button');
+    b.className = 'chip' + (lastState.selected.has(m.tag) ? ' on' : '');
+    b.textContent = m.ja;
+    b.onclick = ()=>{
+      if(lastState.selected.has(m.tag)) lastState.selected.delete(m.tag);
+      else lastState.selected.add(m.tag);
+      renderCandidates();
+      renderOutput();
+    };
+    vchips.append(b);
   });
 }
 
@@ -619,8 +677,8 @@ async function generate(mode){
     const guarded = guardMinor(tags, rating);
     tags = guarded.tags; rating = guarded.rating;
 
-    const candidates = mergeCandidates(results);
-    const selected = new Set(candidates.filter(c=>c.max>=0.75).map(c=>c.name));
+    const candidates = [...mergeCandidates(results), ...matchVspo(tags)];
+    const selected = new Set(candidates.filter(c=>!c.vspo && c.max>=0.75).map(c=>c.name));
     // モード切替で再生成した場合は、ユーザーが選んだ候補を引き継ぐ
     if(lastState && lastState.results[0] === results[0]) lastState.selected.forEach(n=>selected.add(n));
     lastState = { tags, rating, mode, results, candidates, selected };
