@@ -898,9 +898,7 @@ async function generate(mode){
       body.append(div);
     });
     $('detailBox').hidden = false;
-    setStatus((mode === 'tag' ? 'タグ形式で生成しました。' : '文章形式で生成しました。') + (guarded.guarded ? '（未成年を示す要素と性的要素が重なったため、性的タグは除外しています）' : '') + ' 続けて4段階解析（Qwen）も実行します…');
-    // 生成ボタンと同時にQwen 4段階解析も実行（メモリ対策でタグ生成の直後に続けて実行）
-    runQwen();
+    setStatus((mode === 'tag' ? 'タグ形式で生成しました。' : '文章形式で生成しました。') + (guarded.guarded ? '（未成年を示す要素と性的要素が重なったため、性的タグは除外しています）' : ''));
     $('outPrompt').scrollIntoView({behavior:'smooth', block:'start'});
   }catch(e){
     console.error(e);
