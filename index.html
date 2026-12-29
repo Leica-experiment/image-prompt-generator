@@ -134,9 +134,13 @@
   <section class="cand" id="candBox" hidden>
     <h2>キャラクター判定</h2>
     <p id="charDecided"></p>
+    <div id="candTab" hidden>
+      <p style="margin-top:10px;">このキャラですか？（押すとプロンプトに追加されます）</p>
+      <div class="chips" id="candChips"></div>
+    </div>
     <details id="vspoList" style="margin-top:10px;border:none;padding:0;background:none;">
-      <summary>判定が違うときは、ぶいすぽっ！メンバーから選び直す（全25名）</summary>
-      <div class="chips" id="vspoChips" style="margin-top:10px;"></div>
+      <summary>候補にないときは、登録キャラクターから選ぶ</summary>
+      <div id="profileChips" style="margin-top:10px;"></div>
     </details>
   </section>
 
@@ -641,6 +645,386 @@ const VSPO = [
   {ja:'銀城サイネ', tag:'ginjo_saine', traits:[['silver_hair',3],['white_hair',2],['grey_hair',2],['blue_hair',1],['long_hair',2],['ahoge',1],['braid',1],['yellow_eyes',3],['orange_eyes',1],['mole_under_eye',2],['fang',2],['headband',1],['choker',1]]},
   {ja:'龍巻ちせ', tag:'tatsumaki_chise', traits:[['brown_hair',3],['gradient_hair',2],['long_hair',2],['two_side_up',3],['twintails',2],['green_eyes',3],['horns',2],['dragon_horns',3],['hairband',1],['choker',1],['hair_ornament',1]]},
 ];
+VSPO.forEach(m=>m.series='ぶいすぽっ！');
+const EXTRA_PROFILES = [
+{ja:'星乃一歌', tag:'hoshino_ichika', series:'プロセカ', traits:[['black_hair',3],['long_hair',2],['blue_eyes',3]]},
+{ja:'天馬咲希', tag:'tenma_saki', series:'プロセカ', traits:[['blonde_hair',3],['long_hair',2],['twintails',2],['pink_eyes',3],['gradient_hair',1]]},
+{ja:'望月穂波', tag:'mochizuki_honami', series:'プロセカ', traits:[['brown_hair',3],['medium_hair',2],['side_ponytail',2],['blue_eyes',3],['hair_ornament',1]]},
+{ja:'日野森志歩', tag:'hinomori_shiho', series:'プロセカ', traits:[['grey_hair',3],['short_hair',2],['green_eyes',3]]},
+{ja:'花里みのり', tag:'hanasato_minori', series:'プロセカ', traits:[['brown_hair',3],['medium_hair',2],['braid',2],['hair_ornament',2],['grey_eyes',3]]},
+{ja:'桐谷遥', tag:'kiritani_haruka', series:'プロセカ', traits:[['blue_hair',3],['short_hair',2],['blue_eyes',3]]},
+{ja:'桃井愛莉', tag:'momoi_airi', series:'プロセカ', traits:[['pink_hair',3],['long_hair',2],['two_side_up',2],['ribbon',2],['pink_eyes',3],['fang',1]]},
+{ja:'日野森雫', tag:'hinomori_shizuku', series:'プロセカ', traits:[['aqua_hair',3],['long_hair',2],['wavy_hair',1],['blue_eyes',3],['mole_under_mouth',2]]},
+{ja:'小豆沢こはね', tag:'azusawa_kohane', series:'プロセカ', traits:[['blonde_hair',3],['medium_hair',2],['twintails',2],['brown_eyes',3]]},
+{ja:'白石杏', tag:'shiraishi_an', series:'プロセカ', traits:[['black_hair',3],['long_hair',2],['hair_ornament',2],['orange_eyes',3],['gradient_hair',1]]},
+{ja:'東雲彰人', tag:'shinonome_akito', series:'プロセカ', traits:[['orange_hair',3],['short_hair',2],['green_eyes',3],['streaked_hair',1]]},
+{ja:'青柳冬弥', tag:'aoyagi_toya', series:'プロセカ', traits:[['blue_hair',3],['short_hair',2],['grey_eyes',3],['mole_under_eye',2],['multicolored_hair',1]]},
+{ja:'天馬司', tag:'tenma_tsukasa', series:'プロセカ', traits:[['blonde_hair',3],['short_hair',2],['orange_eyes',3],['gradient_hair',1]]},
+{ja:'鳳えむ', tag:'ootori_emu', series:'プロセカ', traits:[['pink_hair',3],['pink_eyes',3],['short_hair',2],['bob_cut',2]]},
+{ja:'草薙寧々', tag:'kusanagi_nene', series:'プロセカ', traits:[['green_hair',3],['purple_eyes',3],['long_hair',2],['hair_ornament',1]]},
+{ja:'神代類', tag:'kamishiro_rui', series:'プロセカ', traits:[['purple_hair',3],['yellow_eyes',3],['short_hair',2],['multicolored_hair',2],['earrings',1]]},
+{ja:'宵崎奏', tag:'yoisaki_kanade', series:'プロセカ', traits:[['white_hair',3],['blue_eyes',3],['long_hair',2]]},
+{ja:'朝比奈まふゆ', tag:'asahina_mafuyu', series:'プロセカ', traits:[['purple_hair',3],['purple_eyes',3],['long_hair',2],['ponytail',2],['ahoge',2],['blue_eyes',1]]},
+{ja:'東雲絵名', tag:'shinonome_ena', series:'プロセカ', traits:[['brown_hair',3],['brown_eyes',3],['short_hair',2],['braid',2],['ribbon',1]]},
+{ja:'暁山瑞希', tag:'akiyama_mizuki', series:'プロセカ', traits:[['pink_hair',3],['pink_eyes',3],['ponytail',2],['ribbon',2]]},
+{ja:'初音ミク', tag:'hatsune_miku', series:'プロセカ', traits:[['aqua_hair',3],['aqua_eyes',3],['twintails',2],['long_hair',2],['hair_ornament',1]]},
+{ja:'鏡音リン', tag:'kagamine_rin', series:'プロセカ', traits:[['blonde_hair',3],['blue_eyes',3],['short_hair',2],['bob_cut',2],['ribbon',2]]},
+{ja:'鏡音レン', tag:'kagamine_len', series:'プロセカ', traits:[['blonde_hair',3],['blue_eyes',3],['short_hair',2],['ponytail',2]]},
+{ja:'巡音ルカ', tag:'megurine_luka', series:'プロセカ', traits:[['pink_hair',3],['blue_eyes',3],['long_hair',2],['hair_ornament',1]]},
+{ja:'MEIKO', tag:'meiko_(vocaloid)', series:'プロセカ', traits:[['brown_hair',3],['brown_eyes',3],['short_hair',2],['bob_cut',2]]},
+{ja:'KAITO', tag:'kaito_(vocaloid)', series:'プロセカ', traits:[['blue_hair',3],['blue_eyes',3],['short_hair',2],['scarf',1]]},
+{ja:'戸山香澄', tag:'toyama_kasumi', series:'バンドリ', traits:[['brown_hair',3],['medium_hair',2],['purple_eyes',3],['hair_ornament',2]]},
+{ja:'花園たえ', tag:'hanazono_tae', series:'バンドリ', traits:[['brown_hair',3],['long_hair',2],['green_eyes',3]]},
+{ja:'牛込りみ', tag:'ushigome_rimi', series:'バンドリ', traits:[['black_hair',3],['short_hair',2],['brown_eyes',3]]},
+{ja:'山吹沙綾', tag:'yamabuki_saaya', series:'バンドリ', traits:[['brown_hair',3],['long_hair',2],['ponytail',2],['blue_eyes',3],['ribbon',1]]},
+{ja:'市ヶ谷有咲', tag:'ichigaya_arisa', series:'バンドリ', traits:[['blonde_hair',3],['long_hair',2],['twintails',2],['brown_eyes',3],['hair_ornament',1]]},
+{ja:'美竹蘭', tag:'mitake_ran', series:'バンドリ', traits:[['black_hair',3],['short_hair',2],['pink_eyes',3],['streaked_hair',2]]},
+{ja:'青葉モカ', tag:'aoba_moca', series:'バンドリ', traits:[['blonde_hair',3],['short_hair',2],['grey_eyes',3]]},
+{ja:'上原ひまり', tag:'uehara_himari', series:'バンドリ', traits:[['pink_hair',3],['medium_hair',2],['twintails',2],['green_eyes',3]]},
+{ja:'宇田川巴', tag:'udagawa_tomoe', series:'バンドリ', traits:[['red_hair',3],['long_hair',2],['aqua_eyes',3]]},
+{ja:'羽沢つぐみ', tag:'hazawa_tsugumi', series:'バンドリ', traits:[['brown_hair',3],['short_hair',2],['bob_cut',2],['brown_eyes',3]]},
+{ja:'丸山彩', tag:'maruyama_aya', series:'バンドリ', traits:[['pink_hair',3],['medium_hair',2],['pink_eyes',3],['twintails',1]]},
+{ja:'氷川日菜', tag:'hikawa_hina', series:'バンドリ', traits:[['aqua_hair',3],['medium_hair',2],['braid',2],['green_eyes',3],['ribbon',1]]},
+{ja:'白鷺千聖', tag:'shirasagi_chisato', series:'バンドリ', traits:[['blonde_hair',3],['long_hair',2],['purple_eyes',3],['ribbon',1]]},
+{ja:'大和麻弥', tag:'yamato_maya', series:'バンドリ', traits:[['brown_hair',3],['medium_hair',2],['green_eyes',3],['glasses',2]]},
+{ja:'若宮イヴ', tag:'wakamiya_eve', series:'バンドリ', traits:[['silver_hair',3],['medium_hair',2],['braid',2],['twintails',2],['aqua_eyes',3],['ribbon',1]]},
+{ja:'湊友希那', tag:'minato_yukina', series:'バンドリ', traits:[['silver_hair',3],['long_hair',2],['yellow_eyes',3],['hair_ornament',1]]},
+{ja:'氷川紗夜', tag:'hikawa_sayo', series:'バンドリ', traits:[['aqua_hair',3],['long_hair',2],['green_eyes',3]]},
+{ja:'今井リサ', tag:'imai_lisa', series:'バンドリ', traits:[['brown_hair',3],['long_hair',2],['ponytail',2],['green_eyes',3],['earrings',1]]},
+{ja:'宇田川あこ', tag:'udagawa_ako', series:'バンドリ', traits:[['purple_hair',3],['long_hair',2],['twintails',2],['red_eyes',3],['fang',1]]},
+{ja:'白金燐子', tag:'shirokane_rinko', series:'バンドリ', traits:[['black_hair',3],['long_hair',2],['hime_cut',2],['purple_eyes',3]]},
+{ja:'弦巻こころ', tag:'tsurumaki_kokoro', series:'バンドリ', traits:[['blonde_hair',3],['long_hair',2],['yellow_eyes',3]]},
+{ja:'瀬田薫', tag:'seta_kaoru', series:'バンドリ', traits:[['purple_hair',3],['long_hair',2],['ponytail',2],['red_eyes',3]]},
+{ja:'北沢はぐみ', tag:'kitazawa_hagumi', series:'バンドリ', traits:[['orange_hair',3],['short_hair',2],['orange_eyes',3],['ahoge',2]]},
+{ja:'松原花音', tag:'matsubara_kanon', series:'バンドリ', traits:[['blue_hair',3],['long_hair',2],['ponytail',2],['purple_eyes',3],['ribbon',1]]},
+{ja:'ミッシェル（奥沢美咲）', tag:'okusawa_misaki', series:'バンドリ', traits:[['black_hair',3],['medium_hair',2],['grey_eyes',3],['hair_ornament',1]]},
+{ja:'倉田ましろ', tag:'kurata_mashiro', series:'バンドリ', traits:[['white_hair',3],['medium_hair',2],['blue_eyes',3]]},
+{ja:'桐ヶ谷透子', tag:'kirigaya_toko', series:'バンドリ', traits:[['blonde_hair',3],['long_hair',2],['brown_eyes',3]]},
+{ja:'広町七深', tag:'hiromachi_nanami', series:'バンドリ', traits:[['pink_hair',3],['medium_hair',2],['twintails',2],['pink_eyes',3],['hair_ornament',2]]},
+{ja:'二葉つくし', tag:'futaba_tsukushi', series:'バンドリ', traits:[['purple_hair',3],['long_hair',2],['twintails',2],['orange_eyes',3]]},
+{ja:'八潮瑠唯', tag:'yashio_rui', series:'バンドリ', traits:[['brown_hair',3],['short_hair',2],['red_eyes',3]]},
+{ja:'レイヤ', tag:'wakana_rei', series:'バンドリ', traits:[['brown_hair',3],['long_hair',2],['blue_eyes',3]]},
+{ja:'ロック', tag:'asahi_rokka', series:'バンドリ', traits:[['blue_hair',3],['medium_hair',2],['ponytail',2],['green_eyes',3],['glasses',2]]},
+{ja:'パレオ', tag:'nyubara_reona', series:'バンドリ', traits:[['pink_hair',3],['blue_hair',2],['long_hair',2],['twintails',2],['red_eyes',3]]},
+{ja:'マスキング', tag:'sato_masuki', series:'バンドリ', traits:[['blonde_hair',3],['short_hair',2],['yellow_eyes',3]]},
+{ja:'チュチュ', tag:'tamade_chiyu', series:'バンドリ', traits:[['pink_hair',3],['long_hair',2],['blue_eyes',3],['ahoge',2],['cat_ears',2]]},
+{ja:'高松燈', tag:'takamatsu_tomori', series:'バンドリ', traits:[['grey_hair',3],['short_hair',2],['bob_cut',2],['brown_eyes',3]]},
+{ja:'千早愛音', tag:'chihaya_anon', series:'バンドリ', traits:[['pink_hair',3],['long_hair',2],['grey_eyes',3],['glasses',1]]},
+{ja:'要楽奈', tag:'kaname_raana', series:'バンドリ', traits:[['grey_hair',3],['short_hair',2],['heterochromia',2],['blue_eyes',3],['yellow_eyes',3]]},
+{ja:'長崎そよ', tag:'nagasaki_soyo', series:'バンドリ', traits:[['brown_hair',3],['long_hair',2],['blue_eyes',3]]},
+{ja:'椎名立希', tag:'shiina_taki', series:'バンドリ', traits:[['black_hair',3],['long_hair',2],['purple_eyes',3],['mole_under_eye',2]]},
+{ja:'三角初華', tag:'misumi_uika', series:'バンドリ', traits:[['blonde_hair',3],['short_hair',2],['purple_eyes',3]]},
+{ja:'豊川祥子', tag:'togawa_sakiko', series:'バンドリ', traits:[['blue_hair',3],['long_hair',2],['twintails',2],['yellow_eyes',3],['ribbon',2]]},
+{ja:'若葉睦', tag:'wakaba_mutsumi', series:'バンドリ', traits:[['green_hair',3],['long_hair',2],['yellow_eyes',3],['hair_ornament',2]]},
+{ja:'八幡海鈴', tag:'yahata_umiri', series:'バンドリ', traits:[['black_hair',3],['medium_hair',2],['green_eyes',3]]},
+{ja:'祐天寺にゃむ', tag:'yuutenji_nyamu', series:'バンドリ', traits:[['purple_hair',3],['short_hair',2],['bob_cut',2],['pink_eyes',3]]},
+{ja:'アンバー', tag:'amber_(genshin_impact)', series:'原神', traits:[['brown_hair',3],['long_hair',2],['brown_eyes',3],['hair_bow',2],['goggles',1]]},
+{ja:'ガイア', tag:'kaeya_(genshin_impact)', series:'原神', traits:[['blue_hair',3],['medium_hair',2],['blue_eyes',3],['eyepatch',2],['dark_skin',1]]},
+{ja:'リサ', tag:'lisa_(genshin_impact)', series:'原神', traits:[['brown_hair',3],['long_hair',2],['green_eyes',3],['hat',2]]},
+{ja:'バーバラ', tag:'barbara_(genshin_impact)', series:'原神', traits:[['blonde_hair',3],['twintails',2],['blue_eyes',3],['hat',1]]},
+{ja:'レザー', tag:'razor_(genshin_impact)', series:'原神', traits:[['grey_hair',3],['long_hair',2],['red_eyes',3],['hood',1]]},
+{ja:'香菱', tag:'xiangling_(genshin_impact)', series:'原神', traits:[['blue_hair',3],['medium_hair',2],['yellow_eyes',3],['braid',2],['hair_ornament',1]]},
+{ja:'ベネット', tag:'bennett_(genshin_impact)', series:'原神', traits:[['grey_hair',3],['short_hair',2],['green_eyes',3],['goggles',2],['bandage',1]]},
+{ja:'ノエル', tag:'noelle_(genshin_impact)', series:'原神', traits:[['grey_hair',3],['short_hair',2],['bob_cut',2],['green_eyes',3],['maid_headdress',2]]},
+{ja:'フィッシュル', tag:'fischl_(genshin_impact)', series:'原神', traits:[['blonde_hair',3],['long_hair',2],['twintails',2],['green_eyes',3],['eyepatch',2]]},
+{ja:'スクロース', tag:'sucrose_(genshin_impact)', series:'原神', traits:[['green_hair',3],['medium_hair',2],['yellow_eyes',3],['animal_ears',2],['glasses',2]]},
+{ja:'モナ', tag:'mona_(genshin_impact)', series:'原神', traits:[['purple_hair',3],['long_hair',2],['twintails',2],['green_eyes',3],['hat',2]]},
+{ja:'ディオナ', tag:'diona_(genshin_impact)', series:'原神', traits:[['pink_hair',3],['short_hair',2],['aqua_eyes',3],['cat_ears',2],['cat_tail',1],['hat',1]]},
+{ja:'重雲', tag:'chongyun_(genshin_impact)', series:'原神', traits:[['blue_hair',3],['short_hair',2],['blue_eyes',3]]},
+{ja:'行秋', tag:'xingqiu_(genshin_impact)', series:'原神', traits:[['blue_hair',3],['medium_hair',2],['yellow_eyes',3],['earrings',1]]},
+{ja:'凝光', tag:'ningguang_(genshin_impact)', series:'原神', traits:[['white_hair',3],['long_hair',2],['red_eyes',3],['hair_ornament',2]]},
+{ja:'北斗', tag:'beidou_(genshin_impact)', series:'原神', traits:[['brown_hair',3],['long_hair',2],['red_eyes',3],['eyepatch',2],['hair_ornament',1]]},
+{ja:'辛炎', tag:'xinyan_(genshin_impact)', series:'原神', traits:[['brown_hair',3],['twintails',2],['yellow_eyes',3],['hair_ornament',1],['dark_skin',1]]},
+{ja:'甘雨', tag:'ganyu_(genshin_impact)', series:'原神', traits:[['blue_hair',3],['long_hair',2],['purple_eyes',3],['horns',2],['bell',1]]},
+{ja:'魈', tag:'xiao_(genshin_impact)', series:'原神', traits:[['green_hair',3],['medium_hair',2],['yellow_eyes',3],['tattoo',1]]},
+{ja:'胡桃', tag:'hu_tao_(genshin_impact)', series:'原神', traits:[['brown_hair',3],['long_hair',2],['twintails',2],['red_eyes',3],['hat',2]]},
+{ja:'ロサリア', tag:'rosaria_(genshin_impact)', series:'原神', traits:[['red_hair',3],['medium_hair',2],['pink_eyes',3],['veil',1]]},
+{ja:'煙緋', tag:'yanfei_(genshin_impact)', series:'原神', traits:[['pink_hair',3],['long_hair',2],['green_eyes',3],['horns',2],['hat',1]]},
+{ja:'エウルア', tag:'eula_(genshin_impact)', series:'原神', traits:[['blue_hair',3],['medium_hair',2],['yellow_eyes',3],['purple_eyes',2],['hairband',2]]},
+{ja:'楓原万葉', tag:'kaedehara_kazuha', series:'原神', traits:[['white_hair',3],['medium_hair',2],['ponytail',2],['red_eyes',3],['streaked_hair',2]]},
+{ja:'神里綾華', tag:'kamisato_ayaka', series:'原神', traits:[['blue_hair',3],['long_hair',2],['ponytail',2],['blue_eyes',3],['hair_bow',2]]},
+{ja:'宵宮', tag:'yoimiya_(genshin_impact)', series:'原神', traits:[['blonde_hair',3],['medium_hair',2],['ponytail',2],['orange_eyes',3],['hair_ornament',1],['tattoo',1]]},
+{ja:'早柚', tag:'sayu_(genshin_impact)', series:'原神', traits:[['grey_hair',3],['short_hair',2],['pink_eyes',3],['animal_ears',2],['hood',2]]},
+{ja:'雷電将軍', tag:'raiden_shogun', series:'原神', traits:[['purple_hair',3],['long_hair',2],['braid',2],['purple_eyes',3],['mole_under_eye',2],['hair_ornament',1]]},
+{ja:'九条裟羅', tag:'kujou_sara', series:'原神', traits:[['black_hair',3],['short_hair',2],['bob_cut',2],['yellow_eyes',3],['hair_ornament',1]]},
+{ja:'珊瑚宮心海', tag:'sangonomiya_kokomi', series:'原神', traits:[['pink_hair',3],['long_hair',2],['purple_eyes',3],['hair_ornament',2]]},
+{ja:'トーマ', tag:'thoma_(genshin_impact)', series:'原神', traits:[['blonde_hair',3],['medium_hair',2],['ponytail',2],['green_eyes',3],['headband',2]]},
+{ja:'荒瀧一斗', tag:'arataki_itto', series:'原神', traits:[['white_hair',3],['long_hair',2],['red_eyes',3],['horns',2]]},
+{ja:'ゴロー', tag:'gorou_(genshin_impact)', series:'原神', traits:[['brown_hair',3],['short_hair',2],['aqua_eyes',3],['dog_ears',2],['dog_tail',1]]},
+{ja:'雲菫', tag:'yun_jin', series:'原神', traits:[['black_hair',3],['long_hair',2],['red_eyes',3],['hat',2]]},
+{ja:'申鶴', tag:'shenhe_(genshin_impact)', series:'原神', traits:[['white_hair',3],['black_hair',2],['long_hair',2],['braid',2],['grey_eyes',3]]},
+{ja:'八重神子', tag:'yae_miko', series:'原神', traits:[['pink_hair',3],['long_hair',2],['purple_eyes',3],['fox_ears',2],['earrings',1]]},
+{ja:'神里綾人', tag:'kamisato_ayato', series:'原神', traits:[['blue_hair',3],['medium_hair',2],['purple_eyes',3],['mole',1]]},
+{ja:'夜蘭', tag:'yelan_(genshin_impact)', series:'原神', traits:[['blue_hair',3],['short_hair',2],['bob_cut',2],['green_eyes',3]]},
+{ja:'久岐忍', tag:'kuki_shinobu', series:'原神', traits:[['green_hair',3],['medium_hair',2],['ponytail',2],['purple_eyes',3],['mask',2]]},
+{ja:'鹿野院平蔵', tag:'shikanoin_heizou', series:'原神', traits:[['brown_hair',3],['medium_hair',2],['green_eyes',3],['mole_under_eye',2]]},
+{ja:'ティナリ', tag:'tighnari_(genshin_impact)', series:'原神', traits:[['black_hair',3],['green_hair',2],['medium_hair',2],['bob_cut',2],['green_eyes',3],['fox_ears',2],['fox_tail',1]]},
+{ja:'コレイ', tag:'collei_(genshin_impact)', series:'原神', traits:[['green_hair',3],['medium_hair',2],['purple_eyes',3],['hair_ornament',1]]},
+{ja:'ドリー', tag:'dori_(genshin_impact)', series:'原神', traits:[['pink_hair',3],['long_hair',2],['purple_eyes',3],['hat',2]]},
+{ja:'キャンディス', tag:'candace_(genshin_impact)', series:'原神', traits:[['blue_hair',3],['long_hair',2],['twintails',2],['heterochromia',2],['blue_eyes',3],['yellow_eyes',3],['dark_skin',1]]},
+{ja:'セノ', tag:'cyno_(genshin_impact)', series:'原神', traits:[['white_hair',3],['long_hair',2],['red_eyes',3],['animal_ears',2],['hat',2],['dark_skin',1]]},
+{ja:'ニィロウ', tag:'nilou_(genshin_impact)', series:'原神', traits:[['red_hair',3],['long_hair',2],['twintails',2],['blue_eyes',3],['horns',2],['veil',1]]},
+{ja:'ナヒーダ', tag:'nahida_(genshin_impact)', series:'原神', traits:[['white_hair',3],['green_hair',2],['long_hair',2],['side_ponytail',2],['green_eyes',3],['pointy_ears',2]]},
+{ja:'レイラ', tag:'layla_(genshin_impact)', series:'原神', traits:[['blue_hair',3],['long_hair',2],['yellow_eyes',3],['hood',1]]},
+{ja:'放浪者', tag:'wanderer_(genshin_impact)', series:'原神', traits:[['blue_hair',3],['short_hair',2],['bob_cut',2],['purple_eyes',3],['hat',2]]},
+{ja:'ファルザン', tag:'faruzan_(genshin_impact)', series:'原神', traits:[['aqua_hair',3],['long_hair',2],['twintails',2],['blue_eyes',3],['heterochromia',1],['hair_ornament',1]]},
+{ja:'ヨォーヨ', tag:'yaoyao_(genshin_impact)', series:'原神', traits:[['brown_hair',3],['medium_hair',2],['braid',2],['double_bun',2],['red_eyes',3],['bell',1]]},
+{ja:'アルハイゼン', tag:'alhaitham_(genshin_impact)', series:'原神', traits:[['grey_hair',3],['medium_hair',2],['green_eyes',3],['headphones',1]]},
+{ja:'ディシア', tag:'dehya_(genshin_impact)', series:'原神', traits:[['black_hair',3],['long_hair',2],['aqua_eyes',3],['cat_ears',2],['dark_skin',1]]},
+{ja:'ミカ', tag:'mika_(genshin_impact)', series:'原神', traits:[['blonde_hair',3],['medium_hair',2],['blue_eyes',3],['hat',1]]},
+{ja:'カーヴェ', tag:'kaveh_(genshin_impact)', series:'原神', traits:[['blonde_hair',3],['medium_hair',2],['red_eyes',3],['hair_ornament',1]]},
+{ja:'白朮', tag:'baizhu_(genshin_impact)', series:'原神', traits:[['green_hair',3],['long_hair',2],['braid',2],['orange_eyes',3],['glasses',2]]},
+{ja:'綺良々', tag:'kirara_(genshin_impact)', series:'原神', traits:[['blonde_hair',3],['long_hair',2],['twintails',2],['green_eyes',3],['cat_ears',2],['cat_tail',1]]},
+{ja:'リネ', tag:'lyney_(genshin_impact)', series:'原神', traits:[['blonde_hair',3],['grey_hair',2],['medium_hair',2],['purple_eyes',3],['hat',2]]},
+{ja:'リネット', tag:'lynette_(genshin_impact)', series:'原神', traits:[['grey_hair',3],['long_hair',2],['ponytail',2],['purple_eyes',3],['cat_ears',2],['cat_tail',1],['hair_bow',1]]},
+{ja:'フレミネ', tag:'freminet_(genshin_impact)', series:'原神', traits:[['blonde_hair',3],['medium_hair',2],['bob_cut',2],['blue_eyes',3],['beret',2]]},
+{ja:'ヌヴィレット', tag:'neuvillette_(genshin_impact)', series:'原神', traits:[['white_hair',3],['long_hair',2],['purple_eyes',3],['pointy_ears',2],['horns',2]]},
+{ja:'リオセスリ', tag:'wriothesley_(genshin_impact)', series:'原神', traits:[['black_hair',3],['grey_hair',2],['short_hair',2],['blue_eyes',3],['scar',1]]},
+{ja:'シャルロット', tag:'charlotte_(genshin_impact)', series:'原神', traits:[['pink_hair',3],['medium_hair',2],['green_eyes',3],['hat',2],['monocle',2]]},
+{ja:'フリーナ', tag:'furina_(genshin_impact)', series:'原神', traits:[['white_hair',3],['blue_hair',2],['medium_hair',2],['bob_cut',2],['blue_eyes',3],['heterochromia',2],['ahoge',2],['hat',2]]},
+{ja:'ナヴィア', tag:'navia_(genshin_impact)', series:'原神', traits:[['blonde_hair',3],['long_hair',2],['blue_eyes',3],['hat',2],['hair_bow',1]]},
+{ja:'シュヴルーズ', tag:'chevreuse_(genshin_impact)', series:'原神', traits:[['purple_hair',3],['long_hair',2],['purple_eyes',3],['eyepatch',2],['hat',2]]},
+{ja:'嘉明', tag:'gaming_(genshin_impact)', series:'原神', traits:[['brown_hair',3],['medium_hair',2],['ponytail',2],['yellow_eyes',3]]},
+{ja:'閑雲', tag:'xianyun_(genshin_impact)', series:'原神', traits:[['black_hair',3],['green_hair',2],['long_hair',2],['ponytail',2],['green_eyes',3],['glasses',2]]},
+{ja:'千織', tag:'chiori_(genshin_impact)', series:'原神', traits:[['brown_hair',3],['medium_hair',2],['red_eyes',3],['hair_ornament',2]]},
+{ja:'アルレッキーノ', tag:'arlecchino_(genshin_impact)', series:'原神', traits:[['white_hair',3],['black_hair',2],['medium_hair',2],['red_eyes',3]]},
+{ja:'クロリンデ', tag:'clorinde_(genshin_impact)', series:'原神', traits:[['purple_hair',3],['long_hair',2],['ponytail',2],['purple_eyes',3],['hat',2]]},
+{ja:'シグウィン', tag:'sigewinne_(genshin_impact)', series:'原神', traits:[['blue_hair',3],['pink_hair',2],['long_hair',2],['twintails',2],['red_eyes',3],['animal_ears',2],['hat',1]]},
+{ja:'セトス', tag:'sethos_(genshin_impact)', series:'原神', traits:[['brown_hair',3],['long_hair',2],['ponytail',2],['braid',2],['green_eyes',3]]},
+{ja:'エミリエ', tag:'emilie_(genshin_impact)', series:'原神', traits:[['blonde_hair',3],['pink_hair',2],['medium_hair',2],['pink_eyes',3],['glasses',2],['hat',1]]},
+{ja:'ムアラニ', tag:'mualani_(genshin_impact)', series:'原神', traits:[['white_hair',3],['blue_hair',2],['long_hair',2],['red_eyes',3],['hair_ornament',2],['dark_skin',1]]},
+{ja:'カチーナ', tag:'kachina_(genshin_impact)', series:'原神', traits:[['blonde_hair',3],['grey_hair',2],['medium_hair',2],['twintails',2],['blue_eyes',3],['animal_ears',2]]},
+{ja:'キィニチ', tag:'kinich_(genshin_impact)', series:'原神', traits:[['black_hair',3],['green_hair',2],['medium_hair',2],['green_eyes',3],['headband',2]]},
+{ja:'シロネン', tag:'xilonen_(genshin_impact)', series:'原神', traits:[['blonde_hair',3],['orange_hair',2],['long_hair',2],['green_eyes',3],['cat_ears',2],['cat_tail',1],['dark_skin',1]]},
+{ja:'チャスカ', tag:'chasca_(genshin_impact)', series:'原神', traits:[['red_hair',3],['medium_hair',2],['braid',2],['blue_eyes',3],['hat',2],['pointy_ears',2]]},
+{ja:'オロルン', tag:'ororon_(genshin_impact)', series:'原神', traits:[['blue_hair',3],['medium_hair',2],['heterochromia',2],['pink_eyes',3],['aqua_eyes',3],['bat_ears',2],['wings',1],['tattoo',1]]},
+{ja:'マーヴィカ', tag:'mavuika_(genshin_impact)', series:'原神', traits:[['red_hair',3],['long_hair',2],['orange_eyes',3],['sunglasses',2]]},
+{ja:'シトラリ', tag:'citlali_(genshin_impact)', series:'原神', traits:[['pink_hair',3],['long_hair',2],['twintails',2],['purple_eyes',3],['hair_ornament',1]]},
+{ja:'藍硯', tag:'lan_yan', series:'原神', traits:[['black_hair',3],['blue_hair',2],['medium_hair',2],['twintails',2],['double_bun',2],['purple_eyes',3]]},
+{ja:'夢見月瑞希', tag:'yumemizuki_mizuki', series:'原神', traits:[['blue_hair',3],['pink_hair',2],['long_hair',2],['purple_eyes',3],['pointy_ears',2],['hair_ornament',1]]},
+{ja:'ヴァレサ', tag:'varesa_(genshin_impact)', series:'原神', traits:[['pink_hair',3],['aqua_hair',2],['long_hair',2],['twin_braids',2],['purple_eyes',3],['horns',2],['cow_ears',2],['dark_skin',1]]},
+{ja:'イアンサ', tag:'iansan_(genshin_impact)', series:'原神', traits:[['white_hair',3],['long_hair',2],['twintails',2],['green_eyes',3],['pointy_ears',2],['mask',2],['dark_skin',1]]},
+{ja:'エスコフィエ', tag:'escoffier_(genshin_impact)', series:'原神', traits:[['blonde_hair',3],['orange_hair',2],['long_hair',2],['aqua_eyes',3],['chef_hat',2]]},
+{ja:'イファ', tag:'ifa_(genshin_impact)', series:'原神', traits:[['white_hair',3],['medium_hair',2],['aqua_eyes',3],['hat',2],['dark_skin',1]]},
+{ja:'スカーク', tag:'skirk_(genshin_impact)', series:'原神', traits:[['white_hair',3],['long_hair',2],['purple_eyes',3]]},
+{ja:'ダリア', tag:'dahlia_(genshin_impact)', series:'原神', traits:[['pink_hair',3],['short_hair',2],['purple_eyes',3],['pointy_ears',2],['cat_ears',2]]},
+{ja:'イネファ', tag:'ineffa_(genshin_impact)', series:'原神', traits:[['blue_hair',3],['medium_hair',2],['double_bun',2],['blue_eyes',3],['maid_headdress',2]]},
+{ja:'ラウマ', tag:'lauma_(genshin_impact)', series:'原神', traits:[['purple_hair',3],['blue_hair',2],['long_hair',2],['aqua_eyes',3],['pink_eyes',2],['antlers',2],['pointy_ears',2]]},
+{ja:'アイノ', tag:'aino_(genshin_impact)', series:'原神', traits:[['pink_hair',3],['long_hair',2],['grey_eyes',3],['purple_eyes',2],['ahoge',2]]},
+{ja:'フリンズ', tag:'flins_(genshin_impact)', series:'原神', traits:[['blue_hair',3],['purple_hair',2],['long_hair',2],['yellow_eyes',3]]},
+{ja:'ネフェル', tag:'nefer_(genshin_impact)', series:'原神', traits:[['green_hair',3],['medium_hair',2],['green_eyes',3],['fangs',2],['facial_mark',1]]},
+{ja:'ドゥリン', tag:'durin_(genshin_impact)', series:'原神', traits:[['purple_hair',3],['medium_hair',2],['pink_eyes',3],['red_eyes',2],['horns',2],['wings',2],['tail',1]]},
+{ja:'ヤフォダ', tag:'jahoda_(genshin_impact)', series:'原神', traits:[['blonde_hair',3],['medium_hair',2],['braid',2],['yellow_eyes',3],['glasses',2],['hat',2],['cat_ears',2]]},
+{ja:'コロンビーナ', tag:'columbina_(genshin_impact)', series:'原神', traits:[['black_hair',3],['pink_hair',2],['long_hair',2],['twintails',2],['pink_eyes',3],['closed_eyes',2],['wings',1]]},
+{ja:'ツィベタ', tag:'zibai_(genshin_impact)', series:'原神', traits:[['white_hair',3],['long_hair',2],['yellow_eyes',3],['horns',2]]},
+{ja:'イルーガ', tag:'illuga_(genshin_impact)', series:'原神', traits:[['silver_hair',3],['short_hair',2],['blue_eyes',3],['grey_eyes',2],['earrings',1],['scar',1]]},
+{ja:'ヴァルカ', tag:'varka_(genshin_impact)', series:'原神', traits:[['blonde_hair',3],['medium_hair',2],['blue_eyes',3],['scar',1]]},
+{ja:'ローエン', tag:'lohen_(genshin_impact)', series:'原神', traits:[['green_hair',3],['grey_hair',2],['short_hair',2],['red_eyes',3],['pink_eyes',2],['mole_under_eye',2]]},
+{ja:'蛍', tag:'lumine_(genshin_impact)', series:'原神', traits:[['blonde_hair',3],['short_hair',2],['yellow_eyes',3],['hair_flower',2]]},
+{ja:'空', tag:'aether_(genshin_impact)', series:'原神', traits:[['blonde_hair',3],['long_hair',2],['braid',2],['yellow_eyes',3]]},
+{ja:'パイモン', tag:'paimon_(genshin_impact)', series:'原神', traits:[['white_hair',3],['short_hair',2],['blue_eyes',3],['halo',2],['hair_ornament',1]]},
+{ja:'ジン', tag:'jean_(genshin_impact)', series:'原神', traits:[['blonde_hair',3],['long_hair',2],['ponytail',2],['blue_eyes',3]]},
+{ja:'ディルック', tag:'diluc_(genshin_impact)', series:'原神', traits:[['red_hair',3],['long_hair',2],['ponytail',2],['red_eyes',3]]},
+{ja:'七七', tag:'qiqi_(genshin_impact)', series:'原神', traits:[['purple_hair',3],['medium_hair',2],['braid',2],['pink_eyes',3],['hat',2]]},
+{ja:'刻晴', tag:'keqing_(genshin_impact)', series:'原神', traits:[['purple_hair',3],['long_hair',2],['twintails',2],['double_bun',2],['pink_eyes',3]]},
+{ja:'ウェンティ', tag:'venti_(genshin_impact)', series:'原神', traits:[['black_hair',3],['blue_hair',2],['short_hair',2],['twin_braids',2],['green_eyes',3],['beret',2],['hair_flower',1]]},
+{ja:'クレー', tag:'klee_(genshin_impact)', series:'原神', traits:[['blonde_hair',3],['long_hair',2],['twintails',2],['red_eyes',3],['hat',2],['pointy_ears',2]]},
+{ja:'タルタリヤ', tag:'tartaglia_(genshin_impact)', series:'原神', traits:[['orange_hair',3],['short_hair',2],['blue_eyes',3],['mask',2],['earrings',1]]},
+{ja:'鍾離', tag:'zhongli_(genshin_impact)', series:'原神', traits:[['brown_hair',3],['black_hair',2],['long_hair',2],['ponytail',2],['yellow_eyes',3],['earrings',1]]},
+{ja:'アルベド', tag:'albedo_(genshin_impact)', series:'原神', traits:[['blonde_hair',3],['medium_hair',2],['braid',2],['aqua_eyes',3]]},
+{ja:'アーロイ', tag:'aloy_(genshin_impact)', series:'原神', traits:[['red_hair',3],['long_hair',2],['braid',2],['green_eyes',3]]},
+{ja:'開拓者（星）', tag:'stelle_(honkai:_star_rail)', series:'スターレイル', traits:[['grey_hair',3],['long_hair',2],['yellow_eyes',3]]},
+{ja:'開拓者（穹）', tag:'caelus_(honkai:_star_rail)', series:'スターレイル', traits:[['grey_hair',3],['short_hair',2],['yellow_eyes',3]]},
+{ja:'三月なのか', tag:'march_7th_(honkai:_star_rail)', series:'スターレイル', traits:[['pink_hair',3],['medium_hair',2],['blue_eyes',3],['pink_eyes',2]]},
+{ja:'丹恒', tag:'dan_heng_(honkai:_star_rail)', series:'スターレイル', traits:[['black_hair',3],['short_hair',2],['green_eyes',3],['blue_eyes',2]]},
+{ja:'丹恒・飲月', tag:'dan_heng_(imbibitor_lunae)_(honkai:_star_rail)', series:'スターレイル', traits:[['black_hair',3],['aqua_hair',2],['long_hair',2],['green_eyes',3],['horns',2],['pointy_ears',2]]},
+{ja:'姫子', tag:'himeko_(honkai:_star_rail)', series:'スターレイル', traits:[['red_hair',3],['long_hair',2],['yellow_eyes',3]]},
+{ja:'ヴェルト', tag:'welt_yang_(honkai:_star_rail)', series:'スターレイル', traits:[['brown_hair',3],['white_hair',1],['short_hair',2],['brown_eyes',3],['glasses',2]]},
+{ja:'アスター', tag:'asta_(honkai:_star_rail)', series:'スターレイル', traits:[['pink_hair',3],['medium_hair',2],['blue_eyes',3]]},
+{ja:'アーラン', tag:'arlan_(honkai:_star_rail)', series:'スターレイル', traits:[['white_hair',3],['black_hair',2],['short_hair',2],['ponytail',2],['pink_eyes',3]]},
+{ja:'ヘルタ', tag:'herta_(honkai:_star_rail)', series:'スターレイル', traits:[['brown_hair',3],['grey_hair',2],['long_hair',2],['purple_eyes',3],['hat',2]]},
+{ja:'クラーラ', tag:'clara_(honkai:_star_rail)', series:'スターレイル', traits:[['white_hair',3],['long_hair',2],['red_eyes',3],['pink_eyes',2]]},
+{ja:'ジェパード', tag:'gepard_landau', series:'スターレイル', traits:[['blonde_hair',3],['short_hair',2],['blue_eyes',3]]},
+{ja:'ブローニャ', tag:'bronya_rand', series:'スターレイル', traits:[['grey_hair',3],['long_hair',2],['grey_eyes',3]]},
+{ja:'ゼーレ', tag:'seele_(honkai:_star_rail)', series:'スターレイル', traits:[['purple_hair',3],['long_hair',2],['ahoge',2],['purple_eyes',3]]},
+{ja:'サンポ', tag:'sampo_koski', series:'スターレイル', traits:[['blue_hair',3],['grey_hair',1],['medium_hair',2],['green_eyes',3]]},
+{ja:'ナターシャ', tag:'natasha_(honkai:_star_rail)', series:'スターレイル', traits:[['grey_hair',3],['blue_hair',2],['medium_hair',2],['ponytail',2],['purple_eyes',3],['mole_under_mouth',2]]},
+{ja:'ペラ', tag:'pela_(honkai:_star_rail)', series:'スターレイル', traits:[['blue_hair',3],['long_hair',2],['blue_eyes',3],['glasses',2],['hat',2]]},
+{ja:'フック', tag:'hook_(honkai:_star_rail)', series:'スターレイル', traits:[['blonde_hair',3],['twintails',2],['yellow_eyes',3],['hat',2]]},
+{ja:'セルバル', tag:'serval_landau', series:'スターレイル', traits:[['blonde_hair',3],['blue_hair',2],['long_hair',2],['blue_eyes',3]]},
+{ja:'ルカ', tag:'luka_(honkai:_star_rail)', series:'スターレイル', traits:[['red_hair',3],['short_hair',2],['ponytail',2],['blue_eyes',3]]},
+{ja:'リンクス', tag:'lynx_landau', series:'スターレイル', traits:[['blonde_hair',3],['short_hair',2],['blue_eyes',3],['animal_ears',2],['hat',1]]},
+{ja:'素裳', tag:'sushang_(honkai:_star_rail)', series:'スターレイル', traits:[['brown_hair',3],['long_hair',2],['twintails',2],['braid',2],['brown_eyes',3]]},
+{ja:'羅刹', tag:'luocha_(honkai:_star_rail)', series:'スターレイル', traits:[['blonde_hair',3],['long_hair',2],['green_eyes',3]]},
+{ja:'景元', tag:'jing_yuan_(honkai:_star_rail)', series:'スターレイル', traits:[['white_hair',3],['long_hair',2],['ponytail',2],['yellow_eyes',3],['mole_under_eye',2]]},
+{ja:'彦卿', tag:'yanqing_(honkai:_star_rail)', series:'スターレイル', traits:[['blonde_hair',3],['medium_hair',2],['ponytail',2],['yellow_eyes',3]]},
+{ja:'白露', tag:'bailu_(honkai:_star_rail)', series:'スターレイル', traits:[['purple_hair',3],['long_hair',2],['braid',2],['green_eyes',3],['yellow_eyes',2],['horns',2],['pointy_ears',2]]},
+{ja:'停雲', tag:'tingyun_(honkai:_star_rail)', series:'スターレイル', traits:[['brown_hair',3],['red_hair',2],['long_hair',2],['ponytail',2],['green_eyes',3],['animal_ears',2]]},
+{ja:'青雀', tag:'qingque_(honkai:_star_rail)', series:'スターレイル', traits:[['blonde_hair',3],['brown_hair',2],['medium_hair',2],['twintails',2],['braid',2],['green_eyes',3]]},
+{ja:'符玄', tag:'fu_xuan_(honkai:_star_rail)', series:'スターレイル', traits:[['pink_hair',3],['long_hair',2],['twintails',2],['yellow_eyes',3]]},
+{ja:'刃', tag:'blade_(honkai:_star_rail)', series:'スターレイル', traits:[['blue_hair',3],['red_hair',2],['long_hair',2],['red_eyes',3]]},
+{ja:'銀狼', tag:'silver_wolf_(honkai:_star_rail)', series:'スターレイル', traits:[['grey_hair',3],['long_hair',2],['ponytail',2],['grey_eyes',3],['glasses',2]]},
+{ja:'カフカ', tag:'kafka_(honkai:_star_rail)', series:'スターレイル', traits:[['purple_hair',3],['pink_hair',2],['medium_hair',2],['ponytail',2],['pink_eyes',3],['purple_eyes',2],['glasses',1]]},
+{ja:'鏡流', tag:'jingliu_(honkai:_star_rail)', series:'スターレイル', traits:[['white_hair',3],['blue_hair',2],['long_hair',2],['red_eyes',3],['blindfold',2]]},
+{ja:'トパーズ', tag:'topaz_(honkai:_star_rail)', series:'スターレイル', traits:[['white_hair',3],['red_hair',2],['short_hair',2],['purple_eyes',3],['blue_eyes',2]]},
+{ja:'桂乃芬', tag:'guinaifen_(honkai:_star_rail)', series:'スターレイル', traits:[['orange_hair',3],['long_hair',2],['ponytail',2],['yellow_eyes',3]]},
+{ja:'藿藿', tag:'huohuo_(honkai:_star_rail)', series:'スターレイル', traits:[['green_hair',3],['white_hair',1],['medium_hair',2],['ahoge',2],['green_eyes',3],['animal_ears',2],['hat',2]]},
+{ja:'アルジェンティ', tag:'argenti_(honkai:_star_rail)', series:'スターレイル', traits:[['red_hair',3],['long_hair',2],['ahoge',2],['green_eyes',3]]},
+{ja:'ルアン・メェイ', tag:'ruan_mei_(honkai:_star_rail)', series:'スターレイル', traits:[['brown_hair',3],['aqua_hair',1],['long_hair',2],['aqua_eyes',3]]},
+{ja:'雪衣', tag:'xueyi_(honkai:_star_rail)', series:'スターレイル', traits:[['black_hair',3],['red_hair',2],['blue_hair',1],['medium_hair',2],['red_eyes',3]]},
+{ja:'寒鴉', tag:'hanya_(honkai:_star_rail)', series:'スターレイル', traits:[['grey_hair',3],['long_hair',2],['red_eyes',3]]},
+{ja:'御空', tag:'yukong_(honkai:_star_rail)', series:'スターレイル', traits:[['aqua_hair',3],['white_hair',1],['long_hair',2],['purple_eyes',3],['animal_ears',2]]},
+{ja:'Dr.レイシオ', tag:'dr._ratio_(honkai:_star_rail)', series:'スターレイル', traits:[['purple_hair',3],['medium_hair',2],['pink_eyes',3],['red_eyes',2]]},
+{ja:'ブラックスワン', tag:'black_swan_(honkai:_star_rail)', series:'スターレイル', traits:[['purple_hair',3],['long_hair',2],['purple_eyes',3],['yellow_eyes',1]]},
+{ja:'花火', tag:'sparkle_(honkai:_star_rail)', series:'スターレイル', traits:[['brown_hair',3],['pink_hair',2],['long_hair',2],['twintails',2],['pink_eyes',3],['mole_under_eye',2]]},
+{ja:'ミーシャ', tag:'misha_(honkai:_star_rail)', series:'スターレイル', traits:[['aqua_hair',3],['blue_hair',2],['long_hair',2],['ponytail',2],['purple_eyes',3],['hat',2]]},
+{ja:'ギャラガー', tag:'gallagher_(honkai:_star_rail)', series:'スターレイル', traits:[['brown_hair',3],['long_hair',2],['red_eyes',3],['facial_hair',2]]},
+{ja:'黄泉', tag:'acheron_(honkai:_star_rail)', series:'スターレイル', traits:[['purple_hair',3],['long_hair',2],['purple_eyes',3]]},
+{ja:'アベンチュリン', tag:'aventurine_(honkai:_star_rail)', series:'スターレイル', traits:[['blonde_hair',3],['medium_hair',2],['pink_eyes',3],['aqua_eyes',2]]},
+{ja:'ロビン', tag:'robin_(honkai:_star_rail)', series:'スターレイル', traits:[['blue_hair',3],['purple_hair',2],['long_hair',2],['green_eyes',3],['head_wings',2],['halo',2]]},
+{ja:'ブートヒル', tag:'boothill_(honkai:_star_rail)', series:'スターレイル', traits:[['white_hair',3],['black_hair',2],['long_hair',2],['grey_eyes',3],['hat',2]]},
+{ja:'ホタル', tag:'firefly_(honkai:_star_rail)', series:'スターレイル', traits:[['blonde_hair',3],['grey_hair',2],['aqua_hair',2],['long_hair',2],['blue_eyes',3],['pink_eyes',2]]},
+{ja:'ジェイド', tag:'jade_(honkai:_star_rail)', series:'スターレイル', traits:[['purple_hair',3],['long_hair',2],['purple_eyes',3]]},
+{ja:'雲璃', tag:'yunli_(honkai:_star_rail)', series:'スターレイル', traits:[['blue_hair',3],['grey_hair',2],['bob_cut',2],['twintails',2],['blue_eyes',3],['yellow_eyes',2]]},
+{ja:'椒丘', tag:'jiaoqiu_(honkai:_star_rail)', series:'スターレイル', traits:[['pink_hair',3],['orange_hair',2],['medium_hair',2],['yellow_eyes',3],['orange_eyes',2],['animal_ears',2]]},
+{ja:'飛霄', tag:'feixiao_(honkai:_star_rail)', series:'スターレイル', traits:[['white_hair',3],['aqua_hair',1],['long_hair',2],['ponytail',2],['blue_eyes',3],['animal_ears',2]]},
+{ja:'霊砂', tag:'lingsha_(honkai:_star_rail)', series:'スターレイル', traits:[['brown_hair',3],['red_hair',2],['long_hair',2],['red_eyes',3],['orange_eyes',2],['pointy_ears',2],['ahoge',1]]},
+{ja:'貊澤', tag:'moze_(honkai:_star_rail)', series:'スターレイル', traits:[['grey_hair',3],['short_hair',2],['purple_eyes',3],['pink_eyes',1],['hood',2]]},
+{ja:'乱破', tag:'rappa_(honkai:_star_rail)', series:'スターレイル', traits:[['pink_hair',3],['blue_hair',2],['long_hair',2],['ponytail',2],['green_eyes',3],['hat',2],['horns',1]]},
+{ja:'帰忘の流離人', tag:'fugue_(honkai:_star_rail)', series:'スターレイル', traits:[['brown_hair',3],['red_hair',2],['long_hair',2],['green_eyes',3],['animal_ears',2]]},
+{ja:'サンデー', tag:'sunday_(honkai:_star_rail)', series:'スターレイル', traits:[['grey_hair',3],['silver_hair',2],['medium_hair',2],['yellow_eyes',3],['head_wings',2],['halo',2]]},
+{ja:'ザ・ヘルタ', tag:'the_herta_(honkai:_star_rail)', series:'スターレイル', traits:[['brown_hair',3],['grey_hair',2],['long_hair',2],['purple_eyes',3],['hat',2]]},
+{ja:'アグライア', tag:'aglaea_(honkai:_star_rail)', series:'スターレイル', traits:[['blonde_hair',3],['short_hair',2],['green_eyes',3],['aqua_eyes',2]]},
+{ja:'トリビー', tag:'tribbie_(honkai:_star_rail)', series:'スターレイル', traits:[['red_hair',3],['short_hair',2],['bob_cut',2],['ahoge',2],['purple_eyes',3],['blue_eyes',2],['pointy_ears',2]]},
+{ja:'モーディス', tag:'mydei_(honkai:_star_rail)', series:'スターレイル', traits:[['blonde_hair',3],['red_hair',2],['long_hair',2],['braid',2],['yellow_eyes',3]]},
+{ja:'キャストリス', tag:'castorice_(honkai:_star_rail)', series:'スターレイル', traits:[['purple_hair',3],['grey_hair',2],['long_hair',2],['twintails',2],['purple_eyes',3],['pointy_ears',2]]},
+{ja:'アナイクス', tag:'anaxa_(honkai:_star_rail)', series:'スターレイル', traits:[['green_hair',3],['aqua_hair',2],['medium_hair',2],['ponytail',2],['aqua_eyes',3],['pink_eyes',1],['eyepatch',2]]},
+{ja:'ヒアンシー', tag:'hyacine_(honkai:_star_rail)', series:'スターレイル', traits:[['pink_hair',3],['blue_hair',2],['long_hair',2],['twintails',2],['aqua_eyes',3],['green_eyes',2]]},
+{ja:'サフェル', tag:'cipher_(honkai:_star_rail)', series:'スターレイル', traits:[['grey_hair',3],['white_hair',1],['medium_hair',2],['braid',2],['aqua_eyes',3],['cat_ears',2]]},
+{ja:'ファイノン', tag:'phainon_(honkai:_star_rail)', series:'スターレイル', traits:[['white_hair',3],['silver_hair',2],['short_hair',2],['ahoge',2],['blue_eyes',3],['aqua_eyes',2]]},
+{ja:'セイレンス', tag:'hysilens_(honkai:_star_rail)', series:'スターレイル', traits:[['black_hair',3],['blue_hair',2],['purple_hair',1],['long_hair',2],['blue_eyes',3],['purple_eyes',2]]},
+{ja:'ケリュドラ', tag:'cerydra_(honkai:_star_rail)', series:'スターレイル', traits:[['white_hair',3],['silver_hair',2],['aqua_hair',2],['bob_cut',2],['ponytail',2],['braid',1],['aqua_eyes',3],['pink_eyes',1]]},
+{ja:'長夜月', tag:'evernight_(honkai:_star_rail)', series:'スターレイル', traits:[['pink_hair',3],['medium_hair',2],['long_hair',1],['red_eyes',3],['black_eyes',2]]},
+{ja:'丹恒・騰荒', tag:'dan_heng_(permansor_terrae)_(honkai:_star_rail)', series:'スターレイル', traits:[['black_hair',3],['aqua_hair',2],['short_hair',2],['ponytail',2],['aqua_eyes',3],['blue_eyes',2],['horns',2]]},
+{ja:'キュレネ', tag:'cyrene_(honkai:_star_rail)', series:'スターレイル', traits:[['pink_hair',3],['white_hair',1],['blue_hair',1],['long_hair',2],['braid',2],['purple_eyes',3],['pointy_ears',2]]},
+{ja:'ダリア', tag:'the_dahlia_(honkai:_star_rail)', series:'スターレイル', traits:[['black_hair',3],['blue_hair',2],['long_hair',2],['braid',2],['purple_eyes',3],['horns',2],['hat',2],['mole_under_eye',2]]},
+{ja:'セイバー', tag:'saber_(honkai:_star_rail)', series:'スターレイル', traits:[['blonde_hair',3],['medium_hair',2],['ahoge',2],['green_eyes',3]]},
+{ja:'アーチャー', tag:'archer_(honkai:_star_rail)', series:'スターレイル', traits:[['white_hair',3],['short_hair',2],['grey_eyes',3]]},
+{ja:'爻光', tag:'yao_guang_(honkai:_star_rail)', series:'スターレイル', traits:[['white_hair',3],['silver_hair',2],['blue_hair',1],['long_hair',2],['ponytail',2],['purple_eyes',3],['blue_eyes',2]]},
+{ja:'火花', tag:'sparxie_(honkai:_star_rail)', series:'スターレイル', traits:[['white_hair',3],['long_hair',2],['twintails',2],['braid',1],['pink_eyes',3],['hat',2],['rabbit_ears',2]]},
+{ja:'銀狼LV.999', tag:'silver_wolf_lv.999_(honkai:_star_rail)', series:'スターレイル', traits:[['grey_hair',3],['silver_hair',2],['aqua_hair',2],['long_hair',2],['ponytail',2],['twintails',1],['grey_eyes',3],['glasses',2]]},
+{ja:'緋英', tag:'evanescia_(honkai:_star_rail)', series:'スターレイル', traits:[['pink_hair',3],['short_hair',2],['purple_eyes',3],['animal_ears',2]]},
+{ja:'姫子・旅立ち', tag:'himeko_(nova)_(honkai:_star_rail)', series:'スターレイル', traits:[['red_hair',3],['long_hair',2],['yellow_eyes',3]]},
+{ja:'遠坂凛', tag:'tohsaka_rin_(honkai:_star_rail)', series:'スターレイル', traits:[['brown_hair',3],['long_hair',2],['twintails',2],['aqua_eyes',3]]},
+{ja:'ギルガメッシュ', tag:'gilgamesh_(honkai:_star_rail)', series:'スターレイル', traits:[['blonde_hair',3],['short_hair',2],['red_eyes',3]]},
+{ja:'パール', tag:'pearl_(honkai:_star_rail)', series:'スターレイル', traits:[['blonde_hair',3],['long_hair',2],['purple_eyes',3]]},
+{ja:'星神★アッハ', tag:'aha_(honkai:_star_rail)', series:'スターレイル', traits:[['white_hair',3],['silver_hair',2],['long_hair',2],['purple_eyes',3],['hat',1]]},
+{ja:'アンビー', tag:'anby_demara', series:'ゼンゼロ', traits:[['silver_hair',3],['white_hair',3],['short_hair',2],['bob_cut',2],['orange_eyes',3],['headphones',2],['braid',1]]},
+{ja:'ビリー', tag:'billy_kid', series:'ゼンゼロ', traits:[['white_hair',3],['short_hair',2],['yellow_eyes',3],['mask',2]]},
+{ja:'ニコ', tag:'nicole_demara', series:'ゼンゼロ', traits:[['pink_hair',3],['long_hair',2],['twintails',2],['green_eyes',3],['hairclip',1]]},
+{ja:'猫宮又奈', tag:'nekomiya_mana', series:'ゼンゼロ', traits:[['black_hair',3],['long_hair',2],['ponytail',2],['red_eyes',3],['cat_ears',2],['cat_tail',2],['dark_skin',1]]},
+{ja:'11号', tag:'soldier_11', series:'ゼンゼロ', traits:[['white_hair',3],['grey_hair',3],['medium_hair',2],['ponytail',2],['orange_eyes',3],['goggles_on_head',1]]},
+{ja:'アンドー', tag:'anton_ivanov', series:'ゼンゼロ', traits:[['black_hair',3],['red_hair',3],['short_hair',2],['red_eyes',3],['headband',1]]},
+{ja:'クレタ', tag:'koleda_belobog', series:'ゼンゼロ', traits:[['red_hair',3],['long_hair',2],['twintails',2],['orange_eyes',3],['eyepatch',2],['bear_ears',2],['ahoge',1]]},
+{ja:'ベン', tag:'ben_bigger', series:'ゼンゼロ', traits:[['brown_hair',3],['short_hair',2],['black_eyes',3],['bear_ears',2],['scar',1]]},
+{ja:'グレース', tag:'grace_howard', series:'ゼンゼロ', traits:[['black_hair',3],['medium_hair',2],['ponytail',2],['orange_eyes',3],['goggles_on_head',2]]},
+{ja:'リナ', tag:'alexandrina_sebastiane', series:'ゼンゼロ', traits:[['grey_hair',3],['long_hair',2],['red_eyes',3],['maid_headdress',1]]},
+{ja:'カリン', tag:'corin_wickes', series:'ゼンゼロ', traits:[['green_hair',3],['long_hair',2],['twintails',2],['purple_eyes',3],['maid_headdress',1]]},
+{ja:'ライカン', tag:'von_lycaon', series:'ゼンゼロ', traits:[['white_hair',3],['black_hair',3],['short_hair',2],['red_eyes',3],['eyepatch',2],['wolf_ears',2],['wolf_tail',2]]},
+{ja:'エレン', tag:'ellen_joe', series:'ゼンゼロ', traits:[['black_hair',3],['red_hair',3],['short_hair',2],['bob_cut',2],['red_eyes',3],['shark_tail',2]]},
+{ja:'蒼角', tag:'soukaku', series:'ゼンゼロ', traits:[['white_hair',3],['grey_hair',3],['medium_hair',2],['red_eyes',3],['horns',2],['pointy_ears',2],['tail',2],['blue_skin',1]]},
+{ja:'柳', tag:'tsukishiro_yanagi', series:'ゼンゼロ', traits:[['pink_hair',3],['long_hair',2],['ponytail',2],['pink_eyes',3],['purple_eyes',3],['glasses',2]]},
+{ja:'星見雅', tag:'hoshimi_miyabi', series:'ゼンゼロ', traits:[['black_hair',3],['long_hair',2],['red_eyes',3],['fox_ears',2]]},
+{ja:'悠真', tag:'asaba_harumasa', series:'ゼンゼロ', traits:[['black_hair',3],['short_hair',2],['yellow_eyes',3],['headband',1]]},
+{ja:'朱鳶', tag:'zhu_yuan', series:'ゼンゼロ', traits:[['black_hair',3],['orange_hair',3],['long_hair',2],['ponytail',2],['red_eyes',3]]},
+{ja:'青衣', tag:'qingyi', series:'ゼンゼロ', traits:[['green_hair',3],['long_hair',2],['twintails',2],['green_eyes',3],['braid',1]]},
+{ja:'ジェーン', tag:'jane_doe', series:'ゼンゼロ', traits:[['black_hair',3],['red_hair',3],['short_hair',2],['bob_cut',2],['green_eyes',3],['aqua_eyes',3],['mouse_ears',2],['mouse_tail',2]]},
+{ja:'セス', tag:'seth_lowell', series:'ゼンゼロ', traits:[['grey_hair',3],['white_hair',3],['short_hair',2],['purple_eyes',3],['cat_ears',2],['tail',2]]},
+{ja:'シーザー', tag:'caesar_king', series:'ゼンゼロ', traits:[['green_hair',3],['grey_hair',3],['medium_hair',2],['ponytail',2],['yellow_eyes',3],['horns',2]]},
+{ja:'バーニス', tag:'burnice_white', series:'ゼンゼロ', traits:[['blonde_hair',3],['medium_hair',2],['twintails',2],['red_eyes',3],['sunglasses_on_head',1]]},
+{ja:'ルーシー', tag:'luciana_de_montefio', series:'ゼンゼロ', traits:[['blonde_hair',3],['long_hair',2],['side_ponytail',2],['red_eyes',3],['hat',2]]},
+{ja:'パイパー', tag:'piper_wheel', series:'ゼンゼロ', traits:[['blonde_hair',3],['long_hair',2],['hair_bun',2],['green_eyes',3]]},
+{ja:'ライト', tag:'lighter', series:'ゼンゼロ', traits:[['green_hair',3],['black_hair',3],['short_hair',2],['green_eyes',3],['sunglasses',2],['ahoge',1]]},
+{ja:'アストラ', tag:'astra_yao', series:'ゼンゼロ', traits:[['black_hair',3],['green_hair',3],['long_hair',2],['pink_eyes',3],['red_eyes',3],['hairband',2],['mole_under_eye',1]]},
+{ja:'イヴリン', tag:'evelyn_chevalier', series:'ゼンゼロ', traits:[['blonde_hair',3],['long_hair',2],['braid',2],['hair_bun',2],['purple_eyes',3],['mole_under_eye',2]]},
+{ja:'トリガー', tag:'trigger', series:'ゼンゼロ', traits:[['blonde_hair',3],['long_hair',2],['ponytail',2],['visor',2],['covered_eyes',2]]},
+{ja:'プルクラ', tag:'pulchra_fellini', series:'ゼンゼロ', traits:[['blonde_hair',3],['long_hair',2],['ponytail',2],['green_eyes',3],['cat_ears',2],['tail',2],['mask',2]]},
+{ja:'ヒューゴ', tag:'hugo_vlad', series:'ゼンゼロ', traits:[['blonde_hair',3],['long_hair',2],['ponytail',2],['heterochromia',3],['red_eyes',3],['grey_eyes',3],['pointy_ears',2],['mole_under_eye',2],['ahoge',1]]},
+{ja:'ビビアン', tag:'vivian_banshee', series:'ゼンゼロ', traits:[['purple_hair',3],['long_hair',2],['red_eyes',3],['pointy_ears',2],['mole_under_eye',2],['ahoge',1]]},
+{ja:'儀玄', tag:'yixuan', series:'ゼンゼロ', traits:[['white_hair',3],['long_hair',2],['yellow_eyes',3]]},
+{ja:'橘福福', tag:'ju_fufu', series:'ゼンゼロ', traits:[['blonde_hair',3],['long_hair',2],['green_eyes',3],['tiger_ears',2],['tiger_tail',2]]},
+{ja:'パン・インフー', tag:'pan_yinhu', series:'ゼンゼロ', traits:[['white_hair',3],['black_hair',3],['panda_ears',2],['sunglasses',2],['hat',2]]},
+{ja:'アリス', tag:'alice_thymefield', series:'ゼンゼロ', traits:[['blonde_hair',3],['pink_hair',3],['long_hair',2],['twintails',2],['heterochromia',3],['red_eyes',3],['yellow_eyes',3],['rabbit_ears',2],['tail',1]]},
+{ja:'柚葉', tag:'ukinami_yuzuha', series:'ゼンゼロ', traits:[['red_hair',3],['long_hair',2],['twintails',2],['braid',2],['green_eyes',3],['ahoge',1]]},
+{ja:'シード', tag:'seed', series:'ゼンゼロ', traits:[['blue_hair',3],['aqua_hair',3],['long_hair',2],['braid',2],['green_eyes',3],['aqua_eyes',3],['hairclip',1]]},
+{ja:'オルペウス', tag:'orphie_magnusson', series:'ゼンゼロ', traits:[['orange_hair',3],['long_hair',2],['twintails',2],['green_eyes',3],['yellow_eyes',3],['horns',2],['pointy_ears',2],['tail',2],['hat',1]]},
+{ja:'リュシア', tag:'lucia_elowen', series:'ゼンゼロ', traits:[['blue_hair',3],['aqua_hair',3],['medium_hair',2],['hair_bun',2],['ponytail',2],['yellow_eyes',3],['green_eyes',3],['horns',2],['pointy_ears',2]]},
+{ja:'イドリー', tag:'yidhari_murphy', series:'ゼンゼロ', traits:[['blonde_hair',3],['black_hair',3],['short_hair',2],['bob_cut',2],['pink_eyes',3],['purple_eyes',3],['tentacles',2],['hat',1],['mole',1]]},
+{ja:'狛野真斗', tag:'komano_manato', series:'ゼンゼロ', traits:[['black_hair',3],['red_hair',3],['medium_hair',2],['red_eyes',3],['animal_ears',2],['tail',2],['dark_skin',1],['scar',1]]},
+{ja:'葉瞬光', tag:'ye_shunguang', series:'ゼンゼロ', traits:[['brown_hair',3],['black_hair',3],['long_hair',2],['red_eyes',3],['animal_ears',2],['tail',2]]},
+{ja:'照', tag:'zhao', series:'ゼンゼロ', traits:[['pink_hair',3],['long_hair',2],['twin_braids',2],['red_eyes',3],['rabbit_ears',2],['tail',2],['headphones',1]]},
+{ja:'ダイアリン', tag:'dialyn', series:'ゼンゼロ', traits:[['black_hair',3],['white_hair',3],['long_hair',2],['twin_braids',2],['yellow_eyes',3],['green_eyes',3]]},
+{ja:'千夏', tag:'sunna', series:'ゼンゼロ', traits:[['green_hair',3],['aqua_hair',3],['medium_hair',2],['side_ponytail',2],['aqua_eyes',3],['green_eyes',3],['hairclip',1]]},
+{ja:'アリア', tag:'aria', series:'ゼンゼロ', traits:[['pink_hair',3],['aqua_hair',3],['medium_hair',2],['twintails',2],['blue_eyes',3],['wings',2],['halo',2],['ahoge',1]]},
+{ja:'南宮羽', tag:'nangong_yu', series:'ゼンゼロ', traits:[['black_hair',3],['pink_hair',3],['long_hair',2],['twintails',2],['red_eyes',3],['wings',2],['halo',2]]},
+{ja:'リン', tag:'belle', series:'ゼンゼロ', traits:[['blue_hair',3],['orange_hair',3],['short_hair',2],['bob_cut',2],['aqua_eyes',3],['green_eyes',3],['hairclip',2],['ahoge',1]]},
+{ja:'アキラ', tag:'wise', series:'ゼンゼロ', traits:[['grey_hair',3],['silver_hair',3],['blue_hair',3],['short_hair',2],['green_eyes',3],['aqua_eyes',3]]},
+{ja:'キアナ', tag:'kiana_kaslana', series:'崩壊3rd', traits:[['white_hair',3],['long_hair',2],['twin_braids',2],['ahoge',2],['blue_eyes',3]]},
+{ja:'雷電芽衣', tag:'raiden_mei', series:'崩壊3rd', traits:[['purple_hair',3],['long_hair',2],['purple_eyes',3]]},
+{ja:'ブローニャ', tag:'bronya_zaychik', series:'崩壊3rd', traits:[['grey_hair',3],['long_hair',2],['twin_drills',2],['twintails',2],['grey_eyes',3]]},
+{ja:'無量塔姫子', tag:'murata_himeko', series:'崩壊3rd', traits:[['red_hair',3],['long_hair',2],['wavy_hair',1],['orange_eyes',3],['yellow_eyes',1]]},
+{ja:'テレサ', tag:'theresa_apocalypse', series:'崩壊3rd', traits:[['white_hair',3],['long_hair',2],['side_ponytail',2],['ponytail',2],['blue_eyes',3]]},
+{ja:'フカ', tag:'fu_hua', series:'崩壊3rd', traits:[['blue_hair',3],['grey_hair',3],['long_hair',2],['ponytail',2],['glasses',2],['blue_eyes',3]]},
+{ja:'リタ', tag:'rita_rossweisse', series:'崩壊3rd', traits:[['blonde_hair',3],['brown_hair',1],['short_hair',2],['hair_over_one_eye',2],['mole_under_eye',2],['pink_eyes',3],['red_eyes',1]]},
+{ja:'デュランダル', tag:'bianka_durandal_ataegina', series:'崩壊3rd', traits:[['blonde_hair',3],['pink_hair',3],['long_hair',2],['wavy_hair',1],['blue_eyes',3]]},
+{ja:'ゼーレ', tag:'seele_vollerei', series:'崩壊3rd', traits:[['black_hair',3],['blue_hair',3],['short_hair',2],['bob_cut',2],['ahoge',2],['blue_eyes',3]]},
+{ja:'エリシア', tag:'elysia_(honkai_impact)', series:'崩壊3rd', traits:[['pink_hair',3],['long_hair',2],['ponytail',2],['pointy_ears',2],['purple_eyes',3],['blue_eyes',1]]},
+{ja:'メビウス', tag:'mobius_(honkai_impact)', series:'崩壊3rd', traits:[['green_hair',3],['long_hair',2],['curly_hair',1],['green_eyes',3],['pink_eyes',1],['slit_pupils',1]]},
+{ja:'アポニア', tag:'aponia_(honkai_impact)', series:'崩壊3rd', traits:[['brown_hair',3],['blonde_hair',1],['long_hair',2],['veil',2],['mole_under_eye',2],['blue_eyes',3]]},
+{ja:'エデン', tag:'eden_(honkai_impact)', series:'崩壊3rd', traits:[['red_hair',3],['brown_hair',3],['long_hair',2],['orange_eyes',3],['yellow_eyes',1]]},
+{ja:'ヴィルヴィ', tag:'vill-v_(honkai_impact)', series:'崩壊3rd', traits:[['blonde_hair',3],['brown_hair',3],['medium_hair',2],['braid',2],['hat',2],['brown_eyes',3],['pink_eyes',1]]},
+{ja:'グレーシュ', tag:'griseo_(honkai_impact)', series:'崩壊3rd', traits:[['blue_hair',3],['long_hair',2],['ponytail',2],['ahoge',2],['hat',2],['purple_eyes',3]]},
+{ja:'パルドフェリス', tag:'pardofelis', series:'崩壊3rd', traits:[['brown_hair',3],['long_hair',2],['braid',2],['cat_ears',2],['animal_ears',2],['heterochromia',2],['blue_eyes',3],['green_eyes',3]]},
+{ja:'華', tag:'hua_(honkai_impact)', series:'崩壊3rd', traits:[['blue_hair',3],['grey_hair',3],['long_hair',2],['ponytail',2],['blue_eyes',3]]},
+{ja:'八重桜', tag:'yae_sakura', series:'崩壊3rd', traits:[['pink_hair',3],['long_hair',2],['fox_ears',2],['animal_ears',2],['purple_eyes',3]]},
+{ja:'スウ', tag:'su_(honkai_impact)', series:'崩壊3rd', traits:[['grey_hair',3],['green_hair',1],['long_hair',2],['pink_eyes',3],['purple_eyes',1],['green_eyes',1]]},
+{ja:'コズマ', tag:'kosma_(honkai_impact)', series:'崩壊3rd', traits:[['green_hair',3],['ponytail',2],['horns',2],['pointy_ears',2]]},
+{ja:'千劫', tag:'kalpas_(honkai_impact)', series:'崩壊3rd', traits:[['white_hair',3],['grey_hair',1],['short_hair',2],['mask',2]]},
+{ja:'ケビン', tag:'kevin_kaslana', series:'崩壊3rd', traits:[['white_hair',3],['short_hair',2],['blue_eyes',3]]},
+{ja:'識の律者', tag:'herrscher_of_sentience', series:'崩壊3rd', traits:[['grey_hair',3],['white_hair',1],['long_hair',2],['ponytail',2],['red_eyes',3]]},
+{ja:'空の律者', tag:'kiana_kaslana_(herrscher_of_the_void)', series:'崩壊3rd', traits:[['white_hair',3],['long_hair',2],['ahoge',2],['yellow_eyes',3],['orange_eyes',1]]},
+{ja:'薪炎の律者', tag:'kiana_kaslana_(herrscher_of_flamescion)', series:'崩壊3rd', traits:[['white_hair',3],['red_hair',1],['long_hair',2],['ponytail',2],['ahoge',2],['blue_eyes',3]]},
+{ja:'真理の律者', tag:'bronya_zaychik_(herrscher_of_truth)', series:'崩壊3rd', traits:[['grey_hair',3],['blue_hair',1],['long_hair',2],['ponytail',2],['drill_hair',2],['grey_eyes',3]]},
+{ja:'始源の律者', tag:'raiden_mei_(herrscher_of_origin)', series:'崩壊3rd', traits:[['purple_hair',3],['long_hair',2],['ponytail',2],['purple_eyes',3]]},
+{ja:'終焉のキアナ', tag:'kiana_kaslana_(herrscher_of_finality)', series:'崩壊3rd', traits:[['white_hair',3],['purple_hair',3],['long_hair',2],['ponytail',2],['ahoge',2],['blue_eyes',3],['purple_eyes',1]]},
+{ja:'スーサナ', tag:'susannah_manatt', series:'崩壊3rd', traits:[['blonde_hair',3],['pink_hair',1],['long_hair',2],['yellow_eyes',3]]},
+{ja:'プロメテウス', tag:'prometheus_(honkai_impact)', series:'崩壊3rd', traits:[['grey_hair',3],['twin_drills',2],['twintails',2],['red_eyes',3]]},
+{ja:'シーリン', tag:'sirin', series:'崩壊3rd', traits:[['purple_hair',3],['long_hair',2],['yellow_eyes',3]]},
+{ja:'李素裳', tag:'li_sushang', series:'崩壊3rd', traits:[['brown_hair',3],['long_hair',2],['twintails',2],['yellow_eyes',3],['brown_eyes',1]]},
+{ja:'ミステル', tag:'misteln_schariac', series:'崩壊3rd', traits:[['white_hair',3],['long_hair',2],['blue_eyes',3],['purple_eyes',1]]},
+{ja:'セナディア', tag:'senadina', series:'崩壊3rd', traits:[['red_hair',3],['orange_hair',1],['long_hair',2],['ponytail',2],['blue_eyes',3]]},
+{ja:'ヘリア', tag:'erdos_helia', series:'崩壊3rd', traits:[['grey_hair',3],['long_hair',2],['mole_under_eye',2],['grey_eyes',3]]},
+{ja:'コラリー', tag:'coralie_6626_planck', series:'崩壊3rd', traits:[['grey_hair',3],['black_hair',3],['long_hair',2],['dog_ears',2],['animal_ears',2],['grey_eyes',3]]},
+{ja:'松雀', tag:'songque', series:'崩壊3rd', traits:[['blonde_hair',3],['blue_hair',1],['long_hair',2],['glasses',1],['blue_eyes',3]]},
+{ja:'ヴィタ', tag:'vita_(honkai_impact)', series:'崩壊3rd', traits:[['grey_hair',3],['long_hair',2],['pink_eyes',3],['purple_eyes',1]]},
+{ja:'夢追い人', tag:'dreamseeker_(honkai_impact)', series:'崩壊3rd', traits:[['brown_hair',3],['long_hair',2]]},
+{ja:'ロザリア', tag:'rozaliya_olenyeva', series:'崩壊3rd', traits:[['pink_hair',3],['long_hair',2],['horns',2],['single_horn',2],['blue_eyes',3]]},
+{ja:'リリア', tag:'liliya_olenyeva', series:'崩壊3rd', traits:[['blue_hair',3],['long_hair',2],['horns',2],['single_horn',2],['purple_eyes',3]]},
+{ja:'カレン', tag:'kallen_kaslana', series:'崩壊3rd', traits:[['white_hair',3],['long_hair',2],['braid',2],['blue_eyes',3]]},
+{ja:'レイヴン', tag:'natasha_cioara', series:'崩壊3rd', traits:[['grey_hair',3],['blue_hair',1],['short_hair',2],['ahoge',2],['red_eyes',3],['pink_eyes',1]]},
+{ja:'時雨綺羅', tag:'shigure_kira', series:'崩壊3rd', traits:[['blue_hair',3],['long_hair',2],['ponytail',2]]},
+
+];
+const PROFILES = [...VSPO, ...EXTRA_PROFILES];
+function profileLabel(m){ return m.ja + '（' + m.series + '）'; }
+function matchProfiles(tags){
+  const scoreOf = new Map(tags.map(t=>[t.name, t.max]));
+  return PROFILES.map(m=>{
+    let got = 0, total = 0;
+    m.traits.forEach(([name,w])=>{ total += w; got += w * (scoreOf.get(name) || 0); });
+    return { name:m.tag, label:profileLabel(m), max: total ? got/total : 0, profile:true };
+  }).filter(c=>c.max >= 0.22).sort((a,b)=>b.max-a.max).slice(0,8);
+}
 function matchVspo(tags){
   const scoreOf = new Map(tags.map(t=>[t.name, t.max]));
   return VSPO.map(m=>{
@@ -694,8 +1078,8 @@ function jpTag(name){
 }
 function buildJpTags(tags, rating, selected=[]){
   const selNames = selected.map(n=>{
-    const m = VSPO.find(v=>v.tag===n);
-    return m ? m.ja + '（ぶいすぽっ！）' : n;
+    const m = PROFILES.find(v=>v.tag===n);
+    return m ? profileLabel(m) : n;
   });
   const names = tags.filter(t=>!selected.includes(t.name)).slice(0,50).map(t=>jpTag(t.name));
   return [...selNames, '判定: ' + (JP_RATING[rating.name] || rating.name), ...names].join('、');
@@ -738,30 +1122,59 @@ function renderCandidates(){
   box.hidden = false;
   const sel = [...lastState.selected];
   const labelOf = n => {
-    const m = VSPO.find(v=>v.tag===n);
-    return m ? m.ja + '（ぶいすぽっ！）' : n;
+    const m = PROFILES.find(v=>v.tag===n);
+    return m ? profileLabel(m) : n;
   };
   $('charDecided').textContent = sel.length
     ? 'このキャラクターとして生成します: ' + sel.map(labelOf).join('、')
-    : 'キャラクターは特定できませんでした（オリジナルとして生成します）。';
-  const vchips = $('vspoChips');
-  vchips.innerHTML = '';
-  VSPO.forEach(m=>{
+    : 'キャラクターを特定できませんでした。プロンプトには入れていません。近い候補があれば下から追加できます。';
+  // 候補タブ: 確定していない候補を提示し、押したら追加
+  const cands = (lastState.candidates || []).filter(c=>!lastState.selected.has(c.name));
+  $('candTab').hidden = !cands.length;
+  const cchips = $('candChips'); cchips.innerHTML = '';
+  cands.forEach(c=>{
     const b = document.createElement('button');
-    b.className = 'chip' + (lastState.selected.has(m.tag) ? ' on' : '');
-    b.textContent = m.ja;
+    b.className = 'chip';
+    b.innerHTML = '';
+    b.textContent = (c.label || c.name) + ' ';
+    const pct = document.createElement('b');
+    pct.textContent = Math.round(c.max*100) + '%';
+    b.append(pct);
     b.onclick = ()=>{
       lastState.manualChar = true;
-      const was = lastState.selected.has(m.tag);
       lastState.selected.clear();
-      if(!was) lastState.selected.add(m.tag);
+      lastState.selected.add(c.name);
       renderCandidates();
       renderOutput();
     };
-    vchips.append(b);
+    cchips.append(b);
+  });
+  // 登録キャラクター一覧（作品別）
+  const wrap = $('profileChips'); wrap.innerHTML = '';
+  const seriesList = [...new Set(PROFILES.map(m=>m.series))];
+  seriesList.forEach(series=>{
+    const h = document.createElement('p');
+    h.style.cssText = 'margin:12px 0 6px;font-size:12.5px;color:var(--muted);';
+    h.textContent = series;
+    wrap.append(h);
+    const chips = document.createElement('div'); chips.className = 'chips';
+    PROFILES.filter(m=>m.series===series).forEach(m=>{
+      const b = document.createElement('button');
+      b.className = 'chip' + (lastState.selected.has(m.tag) ? ' on' : '');
+      b.textContent = m.ja;
+      b.onclick = ()=>{
+        lastState.manualChar = true;
+        const was = lastState.selected.has(m.tag);
+        lastState.selected.clear();
+        if(!was) lastState.selected.add(m.tag);
+        renderCandidates();
+        renderOutput();
+      };
+      chips.append(b);
+    });
+    wrap.append(chips);
   });
 }
-
 
 function renderEditChips(){
   if(!lastState) return;
@@ -792,7 +1205,7 @@ async function setupSuggest(){
   const rows = await loadTags().catch(()=>[]);
   const dl = $('tagSuggest');
   const names = rows.filter(r=>r.category===0 || r.category===4).map(r=>r.name);
-  VSPO.forEach(m=>names.push(m.ja));
+  PROFILES.forEach(m=>names.push(m.ja));
   dl.innerHTML = names.map(n=>'<option value="' + n + '">').join('');
 }
 setupSuggest();
@@ -801,7 +1214,7 @@ $('addTagBtn').addEventListener('click', ()=>{
   const input = $('addTagInput');
   const v = input.value.trim();
   if(!v) return;
-  const member = VSPO.find(m=>m.ja===v || m.tag===v);
+  const member = PROFILES.find(m=>m.ja===v || m.tag===v);
   if(member){
     // キャラ名 → 特徴タグをまとめて足す（オートコンプリート方式）
     member.traits.forEach(([name])=>{
@@ -846,13 +1259,15 @@ async function generate(mode){
     const guarded = guardMinor(tags, rating);
     tags = guarded.tags; rating = guarded.rating;
 
-    const candidates = [...mergeCandidates(results), ...matchVspo(tags)];
-    // キャラクターは自動で1人に確定する
-    const modelTop = candidates.find(c=>!c.vspo);
-    const vspoTop = candidates.find(c=>c.vspo);
+    // どの作品とも決めつけず、画像に最も近いキャラを全体から定める
+    const candidates = [...mergeCandidates(results), ...matchProfiles(tags)]
+      .sort((a,b)=>b.max-a.max).slice(0,8);
+    const top = candidates[0], second = candidates[1];
     const selected = new Set();
-    if(modelTop && modelTop.max >= 0.50) selected.add(modelTop.name);
-    else if(vspoTop && vspoTop.max >= 0.32) selected.add(vspoTop.name);
+    // 確信が持てるときだけプロンプトに入れる。曖昧なら候補タブに回す
+    const confident = top && ((top.profile && top.max >= 0.45) || (!top.profile && top.max >= 0.65))
+      && (!second || top.max - second.max >= 0.08 || second.name === top.name);
+    if(confident) selected.add(top.name);
     // 同じ画像でモード切替した場合は、選び直したキャラを引き継ぐ
     if(lastState && lastState.results[0] === results[0] && lastState.manualChar){
       selected.clear(); lastState.selected.forEach(n=>selected.add(n));
