@@ -3667,8 +3667,33 @@ function highlightInto(el, text, changedNames, blueNames){
     el.innerHTML = html;
   }
 }
+
+function appliedAddTags(){
+  const out=[];
+  const all=[...(typeof SUGGEST_GROUPS!=='undefined'?SUGGEST_GROUPS:[]), ...(typeof LINEART_GROUPS!=='undefined'?LINEART_GROUPS:[])];
+  all.forEach(g=>g.items.forEach(([label,addTags])=>{
+    const keys=[g.title+':'+label,'線画:'+g.title+':'+label];
+    if(keys.some(k=>appliedSuggest.has(k))) out.push(...addTags);
+  }));
+  return out;
+}
+function enforceConflicts(){
+  if(!lastState) return;
+  const conflicts=conflictRemovals(appliedAddTags());
+  const prev=lastState.conflictRemoved||new Set();
+  prev.forEach(n=>{ if(!conflicts.has(n)){ lastState.removed.delete(n); if(lastState.lastRemoved) lastState.lastRemoved.delete(n); } });
+  const now=new Set();
+  lastState.tags.forEach(t=>{
+    if(conflicts.has(t.name) && !lastState.added.includes(t.name)){
+      lastState.removed.add(t.name); now.add(t.name);
+      if(lastState.lastRemoved) lastState.lastRemoved.add(t.name);
+    }
+  });
+  lastState.conflictRemoved=now;
+}
 function renderOutput(){
   if(!lastState) return;
+  enforceConflicts();
   const {tags, mode, selected} = lastState;
   const sel = [...selected];
   const removed = lastState.removed || new Set();
@@ -8712,7 +8737,7 @@ function applyFixText(){
 
 /* 矛盾タグの整理: 修正で足したタグと矛盾する既存タグを消す（やめたら戻る） */
 const CONFLICT_FAMILIES = [
-  [['sitting','sitting_on_chair','sitting_on_floor','sitting_on_bed','sitting_on_desk','sitting_on_table','indian_style','wariza','seiza','butterfly_sitting','hugging_own_legs','sitting_backwards','chair','on_chair'],
+  [['sitting','sitting_on_chair','sitting_on_floor','sitting_on_bed','sitting_on_desk','sitting_on_table','indian_style','wariza','seiza','yokozuwari','butterfly_sitting','hugging_own_legs','sitting_backwards','sitting_on_lap','sitting_on_person','knees_to_chest','legs_folded','crossed_legs','chair','on_chair'],
    ['standing','standing_on_one_leg','contrapposto','walking','running','jumping','dancing'],
    ['lying','lying_on_back','lying_on_stomach','lying_on_side','on_side','on_back','on_stomach','sleeping'],
    ['kneeling','squatting','crouching','on_one_knee','kneeling_on_one_knee']],
