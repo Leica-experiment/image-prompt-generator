@@ -2310,6 +2310,7 @@ function selectCharacter(tagName){
     });
     lastState.charAdded = detail;
   }
+  const cb = $('candBox'); if(cb) cb.open = false;
 }
 function renderCandidates(){
   const box = $('candBox');
