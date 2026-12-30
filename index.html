@@ -9675,14 +9675,14 @@ function buildComposition(tags, rating, selected, lang){
     scene:'背景・光', comp:'構図・カメラ', style:'質感・スタイル', none:'読み取り要素なし。',
     adult:'20代の成人女性', portrait:'縦位置', landscape:'横位置',
     warm:'暖色寄りの光が差す', cool:'寒色寄りの光が差す', dark:'全体は暗めのトーン', bright:'全体は明るいトーン',
-    center:'主体を中心に置き、背景は軽くぼかす'
+    center:'主体を中心に置き、背景は軽くぼかす。顔や目に焦点を合わせる', natural:'肌・髪・衣服の質感を均一にせず、素材ごとの細かな凹凸や反射を残す。過度な美肌補正やシャープ処理は避ける'
   } : {
     theme:'Theme', subject:'Subject', face:'Person & Expression', outfit:'Outfit & Pose',
     scene:'Background & Light', comp:'Composition & Camera', style:'Texture & Style', none:'No elements detected.',
     adult:'A woman in her twenties', portrait:'portrait orientation', landscape:'landscape orientation',
     warm:'warm-toned light falls across the scene', cool:'cool-toned light falls across the scene',
     dark:'dark overall tone', bright:'bright overall tone',
-    center:'subject placed at the center with a lightly blurred background'
+    center:'subject placed at the center with a lightly blurred background, focus on the face and eyes', natural:'keep the distinct texture of skin, hair and fabric with fine irregularities and reflections; avoid excessive beauty retouching and over-sharpening'
   };
   const toneBits=[];
   if(tone){ if(tone.warm)toneBits.push(L.warm); if(tone.cool)toneBits.push(L.cool);
@@ -9699,7 +9699,7 @@ function buildComposition(tags, rating, selected, lang){
   lines.push(L.outfit+'：\n'+([sent(outfit),sent(acc),sent(body),sent(pose)].filter(Boolean).join('')||L.none));
   lines.push(L.scene+'：\n'+([sent(scene),sent(light),toneBits.length?toneBits.join(jp?'、':', ')+(jp?'。':'.'):''].filter(Boolean).join('')||L.none));
   lines.push(L.comp+'：\n'+([tone?((tone.portrait?L.portrait:L.landscape)+(jp?'、縦横比':' ')+tone.aspect+(jp?'。':'.')):'',sent(comp),L.center+(jp?'。':'.')].filter(Boolean).join('')));
-  lines.push(L.style+'：\n'+([sent(style),toneBits.length?toneBits.join(jp?'、':', ')+(jp?'。':'.'):''].filter(Boolean).join('')||L.none));
+  lines.push(L.style+'：\n'+([sent(style),toneBits.length?toneBits.join(jp?'、':', ')+(jp?'。':'.'):'',L.natural+(jp?'。':'.')].filter(Boolean).join('')));
   return (jp?'【画像生成プロンプト】':'[Image Generation Prompt]')+'\n\n'+lines.join('\n\n');
 }
 
