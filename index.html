@@ -1214,6 +1214,14 @@ function buildTagPrompt(tags, rating, selected=[]){
 function buildSentencePrompt(tags, rating, selected=[]){
   const names = new Set(tags.map(t=>t.name));
   const g = groupByCategory(tags);
+  if(names.has('no_lineart')) neg.push('lineart','outline','thick outlines');
+  if(names.has('thick_lineart') || names.has('lineart')) neg.push('no lineart','lineless');
+  if(names.has('sketch')) neg.push('finished illustration','clean lineart');
+  if(names.has('monochrome') || names.has('greyscale')) neg.push('colorful','colored');
+  if(names.has('flat_color') || names.has('anime_coloring')) neg.push('painterly','soft shading','gradient shading');
+  if(names.has('painterly')) neg.push('flat color','cel shading');
+  if(names.has('pixel_art')) neg.push('smooth shading','photorealistic');
+  if(names.has('psychedelic')) neg.push('plain background','muted colors','ordinary');
   const realistic = names.has('realistic') || names.has('photorealistic') || names.has('photo_(medium)');
   const is3d = names.has('3d');
   const chibi = names.has('chibi') || names.has('chibi');
