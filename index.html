@@ -60,7 +60,7 @@
   .chips{margin:10px 0 4px; display:flex; flex-wrap:wrap; gap:6px;}
   .chip{background:var(--panel2); border:1px solid var(--border); border-radius:999px; padding:2px 10px; font-size:12px;}
   button.chip{cursor:pointer;font-family:inherit;color:var(--text);-webkit-appearance:none;appearance:none;}
-  button.chip.on{background:#5b8dd9;border-color:#5b8dd9;color:#fff;}
+  button.chip.on{background:#5b8dd9;border-color:#5b8dd9;color:#fff;}button.chip.user{border-color:#5a9e6f;color:#7fc98f;}button.chip.user.on{background:#4c8a5f;border-color:#4c8a5f;color:#fff;}
   .chip b{color:var(--muted); font-weight:400; margin-left:4px;}
   .perimg{margin-top:14px;}
   .perimg h3{font-size:13px; color:var(--muted); margin:0;}
@@ -426,6 +426,10 @@ const SUBSTANCE_EXTRA_TAGS = new Set(["cigarette_butt", "cigarette_kiss", "light
 const VEHICLE_SPORT_JOB_TAGS = new Set(['car','sports_car','police_car','truck','bus','train','bicycle','motorcycle','scooter','airplane','helicopter','boat','ship','rocket','tank','van','skateboard','roller_skates','ice_skates','surfboard','drone','wheelchair','shopping_cart','crane_(machine)','vehicle_focus','car_interior','train_interior','driving','riding_bicycle','motorcycle_helmet','space_helmet','combat_helmet','steering_wheel','tire','wheel','traffic_light','road','railroad_tracks','railroad_crossing','cockpit','anchor','propeller','jet','fighter_jet','spacecraft','mecha','robot','soccer','baseball','volleyball','wrestling','archery','swimming','diving','surfing','running','weightlifting','gymnastics','ballet','climbing','fishing','track_and_field','stretching','exercise_ball','dumbbell','soccer_ball','baseball_bat','tennis_racket','tennis_ball','golf_club','boxing_gloves','trophy','medal','quiver','fishing_rod','stadium','wrestling_ring','gym','locker_room','soccer_uniform','baseball_uniform','basketball_uniform','tennis_uniform','volleyball_uniform','gym_uniform','leotard','competition_swimsuit','school_swimsuit','cheerleader','ballerina','doctor','nurse','teacher','chef','waiter','waitress','bartender','soldier','pilot','astronaut','mechanic','detective','priest','nun','monk','miko','maid','butler','salaryman','idol','magical_girl','witch','wizard','knight','samurai','ninja','stethoscope','lab_coat','nurse_cap','chef_hat','police_uniform','military_uniform','naval_uniform','employee_uniform','hard_hat','briefcase','clipboard','headset','diving_suit','wetsuit','pilot_suit','easel','katana','shuriken','cowboy_hat','pirate_hat','hospital','classroom','office','restaurant','cafe','bar_(place)','shrine','church','library','motor_vehicle','military_vehicle','race_vehicle','train_station','pool','poolside']);
 const VEHICLE_SPORT_JOB_EXTRA_TAGS = new Set(['muscle_car','red_car','white_car','black_car','blue_car','yellow_car','toy_car','on_car','pickup_truck','multiple_unit_train','submarine','taxi','convertible','carriage','sled','skis','snowboard','raft','hot_air_balloon','riding_animal','riding_dragon','bicycle_helmet','pilot_helmet','tank_helmet','mining_helmet','highway','airport','hangar','harbor','sail','tennis','table_tennis','golf','boxing','karate','skateboarding','jogging','figure_skating','ice_skating','yoga','camping','playing_sports','push-ups','barbell','table_tennis_ball','bowling_ball','spike_ball','baseball_helmet','yoga_mat','target','tennis_court','basketball_court','boxing_ring','wrestler','lifeguard','scientist','barista','farmer','firefighter','flight_attendant','mailman','housewife','cowboy','model','paint_palette','sheriff_badge','racing_suit','tool_belt','laboratory','farm','construction_site','space_station','battlefield','sports_utility_vehicle','armored_vehicle','vehicle_interior','subway_station','cowgirl_(western)','life_vest']);
 const VEHICLE_SPORT_JOB_CATEGORY = {'car':'accessory','sports_car':'accessory','muscle_car':'accessory','police_car':'accessory','red_car':'accessory','white_car':'accessory','black_car':'accessory','blue_car':'accessory','yellow_car':'accessory','toy_car':'accessory','on_car':'pose','truck':'accessory','pickup_truck':'accessory','bus':'accessory','train':'accessory','multiple_unit_train':'accessory','bicycle':'accessory','motorcycle':'accessory','scooter':'accessory','airplane':'accessory','helicopter':'accessory','boat':'accessory','ship':'accessory','submarine':'accessory','rocket':'accessory','tank':'accessory','taxi':'accessory','van':'accessory','convertible':'accessory','carriage':'accessory','sled':'accessory','skateboard':'accessory','roller_skates':'accessory','ice_skates':'accessory','skis':'accessory','snowboard':'accessory','surfboard':'accessory','raft':'accessory','hot_air_balloon':'accessory','drone':'accessory','wheelchair':'accessory','shopping_cart':'accessory','crane_(machine)':'accessory','vehicle_focus':'composition','car_interior':'scene','train_interior':'scene','driving':'pose','riding_bicycle':'pose','riding_animal':'pose','riding_dragon':'pose','motorcycle_helmet':'accessory','bicycle_helmet':'accessory','pilot_helmet':'accessory','space_helmet':'accessory','combat_helmet':'accessory','tank_helmet':'accessory','mining_helmet':'accessory','steering_wheel':'accessory','tire':'accessory','wheel':'accessory','traffic_light':'scene','road':'scene','highway':'scene','railroad_tracks':'scene','railroad_crossing':'scene','airport':'scene','hangar':'scene','cockpit':'scene','harbor':'scene','anchor':'accessory','sail':'accessory','propeller':'accessory','jet':'accessory','fighter_jet':'accessory','spacecraft':'accessory','mecha':'feature','robot':'feature','soccer':'pose','baseball':'pose','volleyball':'pose','tennis':'pose','table_tennis':'pose','golf':'pose','boxing':'pose','wrestling':'pose','karate':'pose','archery':'pose','swimming':'pose','diving':'pose','surfing':'pose','skateboarding':'pose','running':'pose','jogging':'pose','weightlifting':'pose','gymnastics':'pose','figure_skating':'pose','ice_skating':'pose','ballet':'pose','yoga':'pose','climbing':'pose','fishing':'pose','camping':'pose','playing_sports':'pose','track_and_field':'pose','push-ups':'pose','stretching':'pose','exercise_ball':'accessory','dumbbell':'accessory','barbell':'accessory','soccer_ball':'accessory','baseball_bat':'accessory','tennis_racket':'accessory','tennis_ball':'accessory','table_tennis_ball':'accessory','bowling_ball':'accessory','spike_ball':'accessory','golf_club':'accessory','boxing_gloves':'accessory','baseball_helmet':'accessory','yoga_mat':'accessory','trophy':'accessory','medal':'accessory','target':'accessory','quiver':'accessory','fishing_rod':'accessory','stadium':'scene','tennis_court':'scene','basketball_court':'scene','boxing_ring':'scene','wrestling_ring':'scene','gym':'scene','locker_room':'scene','soccer_uniform':'outfit','baseball_uniform':'outfit','basketball_uniform':'outfit','tennis_uniform':'outfit','volleyball_uniform':'outfit','gym_uniform':'outfit','leotard':'outfit','competition_swimsuit':'outfit','school_swimsuit':'outfit','cheerleader':'feature','ballerina':'feature','wrestler':'feature','lifeguard':'feature','doctor':'feature','nurse':'feature','teacher':'feature','scientist':'feature','chef':'feature','waiter':'feature','waitress':'feature','bartender':'feature','barista':'feature','farmer':'feature','soldier':'feature','firefighter':'feature','pilot':'feature','flight_attendant':'feature','astronaut':'feature','mailman':'feature','mechanic':'feature','detective':'feature','priest':'feature','nun':'feature','monk':'feature','miko':'feature','maid':'feature','butler':'feature','housewife':'feature','salaryman':'feature','idol':'feature','magical_girl':'feature','witch':'feature','wizard':'feature','knight':'feature','samurai':'feature','ninja':'feature','cowboy':'feature','model':'feature','stethoscope':'accessory','lab_coat':'outfit','nurse_cap':'accessory','chef_hat':'accessory','police_uniform':'outfit','military_uniform':'outfit','naval_uniform':'outfit','employee_uniform':'outfit','hard_hat':'accessory','briefcase':'accessory','clipboard':'accessory','headset':'accessory','paint_palette':'accessory','sheriff_badge':'accessory','diving_suit':'outfit','wetsuit':'outfit','racing_suit':'outfit','pilot_suit':'outfit','tool_belt':'accessory','easel':'accessory','katana':'accessory','shuriken':'accessory','cowboy_hat':'accessory','pirate_hat':'accessory','hospital':'scene','classroom':'scene','office':'scene','restaurant':'scene','cafe':'scene','bar_(place)':'scene','shrine':'scene','church':'scene','library':'scene','laboratory':'scene','farm':'scene','construction_site':'scene','space_station':'scene','battlefield':'scene','motor_vehicle':'accessory','military_vehicle':'accessory','race_vehicle':'accessory','sports_utility_vehicle':'accessory','armored_vehicle':'accessory','vehicle_interior':'scene','train_station':'scene','subway_station':'scene','pool':'scene','poolside':'scene','cowgirl_(western)':'feature','life_vest':'outfit'};
+/* 文章表現（2026-12-30調査。Danbooru tag_group:phrases/subjective/theme/verbs_and_gerunds/gestures/posture系とPixAI DiT文章公式の関係性・視線・位置関係を重視。tags.csv実在分のみ閾値0.05、PixAIのみ分は分類・修正入力のみ） */
+const SENTENCE_TAGS = new Set(["3girls", "4girls", "5girls", "6+girls", "3boys", "4boys", "5boys", "6+boys", "looking_ahead", "looking_afar", "looking_at_object", "looking_at_phone", "looking_at_animal", "looking_at_mirror", "looking_over_eyewear", "staring", "turning_head", "facing_another", "facing_to_the_side", "pointing_at_viewer", "pointing_at_self", "pointing_at_another", "pointing_up", "hug", "hug_from_behind", "hugging_object", "pillow_hug", "hugging_doll", "animal_hug", "kiss", "french_kiss", "imminent_kiss", "kissing_cheek", "kissing_forehead", "surprise_kiss", "pocky_kiss", "after_kiss", "heads_together", "head_bump", "hand_on_another's_head", "hand_on_another's_shoulder", "hand_on_another's_face", "hand_on_another's_cheek", "hand_on_another's_chin", "hand_on_another's_arm", "hand_on_another's_chest", "hand_on_another's_back", "hand_on_another's_hip", "hand_on_another's_thigh", "hand_on_another's_stomach", "hand_on_another's_waist", "hand_on_another's_neck", "hand_on_another's_leg", "hands_on_another's_face", "hands_on_another's_cheeks", "hands_on_another's_shoulders", "hands_on_another's_head", "arm_grab", "lifting_person", "carrying_person", "carrying_over_shoulder", "shoulder_carry", "sitting_on_person", "lying_on_person", "leaning_on_person", "sleeping_on_person", "behind_another", "giving", "chasing", "hiding", "throwing", "pulling", "fighting", "battle", "defeat", "arm_up", "hand_on_own_hip", "hand_on_own_face", "hand_on_own_chin", "hand_on_own_head", "hand_on_own_thigh", "hand_on_own_knee", "hand_on_own_arm", "hand_on_own_stomach", "hand_on_own_leg", "hand_on_own_shoulder", "hand_on_own_neck", "hands_on_own_face", "hands_on_own_chest", "hands_on_own_cheeks", "hands_on_own_knees", "hands_on_own_head", "hands_on_own_thighs", "own_hands_together", "palms_together", "index_fingers_together", "arm_support", "arm_at_side", "arms_at_sides", "arm_behind_back", "arm_behind_head", "leaning_forward", "leaning_back", "leaning", "reaching", "playing_with_own_hair", "hands_on_lap", "head_down", "head_back", "knees_together_feet_apart", "knees_apart_feet_together", "against_glass", "against_tree", "against_railing", "between_thighs", "tail_between_legs", "leg_between_thighs", "sitting_on_desk", "sitting_on_stairs", "sitting_on_bench", "sitting_on_object", "standing_on_liquid", "on_shoulder", "animal_on_shoulder", "bird_on_shoulder", "floating_hair", "dreaming", "cold", "nervous_sweating", "spoken_blush", "spoken_sweatdrop", "smiley_face", "darkness", "happy_birthday", "happy_new_year", "happy_valentine", "happy_halloween"]);
+const SENTENCE_EXTRA_TAGS = new Set(["facing_ahead", "facing_back", "head_hug", "hand_on_another's_knee", "hand_on_another's_mouth", "hand_on_another's_wrist", "hands_on_another's_arm", "hands_on_another's_arms", "hands_on_another's_back", "hands_on_another's_knees", "hands_on_another's_neck", "hands_on_another's_shoulder", "hands_on_another's_stomach", "hands_on_another's_waist", "arm_around_another's_back", "arm_around_another's_waist", "arms_around_another's_back", "arms_around_another's_waist", "arm_on_another's_head", "arm_on_another's_shoulder", "arm_wrestling", "carrying_baby", "carrying_overhead", "catching", "after_battle", "aerial_battle", "battle_damage", "hand_on_own_ankle", "hand_on_own_elbow", "hand_on_own_foot", "hand_on_own_hat", "hand_on_own_wrist", "hand_on_window", "hand_on_mirror", "hands_on_own_chin", "hands_on_own_knee", "hands_on_own_leg", "hands_on_own_legs", "hands_on_own_neck", "hands_on_table", "arms_on_table", "arms_on_knees", "arm_across_chest", "arms_across_body", "arm_on_table", "arm_on_thigh", "arm_on_own_head", "arm_over_shoulder", "head_on_table", "against_door", "against_fence", "against_table", "against_window", "falling_paper", "falling_money", "falling_flower", "comedic_sweatdrop", "head_steam", "black_tears", "blush_visible_through_hair", "crying_emoji", "happy_aura", "dark_room", "happy_anniversary", "happy_holidays"]);
+const SENTENCE_CATEGORY = {"3girls": "other", "4girls": "other", "5girls": "other", "6+girls": "other", "3boys": "other", "4boys": "other", "5boys": "other", "6+boys": "other", "looking_ahead": "pose", "looking_afar": "pose", "looking_at_object": "pose", "looking_at_phone": "pose", "looking_at_animal": "pose", "looking_at_mirror": "pose", "looking_over_eyewear": "pose", "staring": "pose", "turning_head": "pose", "facing_another": "pose", "facing_to_the_side": "pose", "facing_ahead": "pose", "facing_back": "pose", "pointing_at_viewer": "pose", "pointing_at_self": "pose", "pointing_at_another": "pose", "pointing_up": "pose", "hug": "pose", "hug_from_behind": "pose", "hugging_object": "pose", "pillow_hug": "pose", "hugging_doll": "pose", "animal_hug": "pose", "head_hug": "pose", "kiss": "pose", "french_kiss": "pose", "imminent_kiss": "pose", "kissing_cheek": "pose", "kissing_forehead": "pose", "surprise_kiss": "pose", "pocky_kiss": "pose", "after_kiss": "pose", "heads_together": "pressing their heads together", "head_bump": "pose", "hand_on_another's_head": "pose", "hand_on_another's_shoulder": "pose", "hand_on_another's_face": "pose", "hand_on_another's_cheek": "pose", "hand_on_another's_chin": "pose", "hand_on_another's_arm": "pose", "hand_on_another's_chest": "pose", "hand_on_another's_back": "pose", "hand_on_another's_hip": "pose", "hand_on_another's_thigh": "pose", "hand_on_another's_stomach": "pose", "hand_on_another's_waist": "pose", "hand_on_another's_neck": "pose", "hand_on_another's_leg": "pose", "hand_on_another's_knee": "pose", "hand_on_another's_mouth": "pose", "hand_on_another's_wrist": "pose", "hands_on_another's_face": "pose", "hands_on_another's_cheeks": "pose", "hands_on_another's_shoulders": "pose", "hands_on_another's_head": "pose", "hands_on_another's_arm": "pose", "hands_on_another's_arms": "pose", "hands_on_another's_back": "pose", "hands_on_another's_knees": "pose", "hands_on_another's_neck": "pose", "hands_on_another's_shoulder": "pose", "hands_on_another's_stomach": "pose", "hands_on_another's_waist": "pose", "arm_around_another's_back": "wrapping an arm around the other person’s back", "arm_around_another's_waist": "wrapping an arm around the other person’s waist", "arms_around_another's_back": "wrapping both arms around the other person’s back", "arms_around_another's_waist": "wrapping both arms around the other person’s waist", "arm_on_another's_head": "pose", "arm_on_another's_shoulder": "pose", "arm_grab": "pose", "arm_wrestling": "pose", "lifting_person": "pose", "carrying_person": "pose", "carrying_over_shoulder": "pose", "carrying_baby": "pose", "carrying_overhead": "pose", "shoulder_carry": "pose", "sitting_on_person": "pose", "lying_on_person": "pose", "leaning_on_person": "pose", "sleeping_on_person": "pose", "behind_another": "pose", "giving": "pose", "catching": "pose", "chasing": "pose", "hiding": "pose", "throwing": "pose", "pulling": "pose", "fighting": "pose", "battle": "pose", "after_battle": "pose", "aerial_battle": "pose", "battle_damage": "feature", "defeat": "pose", "arm_up": "pose", "hand_on_own_hip": "pose", "hand_on_own_face": "pose", "hand_on_own_chin": "pose", "hand_on_own_head": "pose", "hand_on_own_thigh": "pose", "hand_on_own_knee": "pose", "hand_on_own_arm": "pose", "hand_on_own_stomach": "pose", "hand_on_own_leg": "pose", "hand_on_own_shoulder": "pose", "hand_on_own_neck": "pose", "hand_on_own_ankle": "pose", "hand_on_own_elbow": "pose", "hand_on_own_foot": "pose", "hand_on_own_hat": "pose", "hand_on_own_wrist": "pose", "hand_on_window": "pose", "hand_on_mirror": "pose", "hands_on_own_face": "pose", "hands_on_own_chest": "pose", "hands_on_own_cheeks": "pose", "hands_on_own_knees": "pose", "hands_on_own_head": "pose", "hands_on_own_thighs": "pose", "hands_on_own_chin": "pose", "hands_on_own_knee": "pose", "hands_on_own_leg": "pose", "hands_on_own_legs": "pose", "hands_on_own_neck": "pose", "hands_on_table": "pose", "arms_on_table": "pose", "arms_on_knees": "pose", "arm_across_chest": "crossing an arm over the chest", "arms_across_body": "crossing the arms over the body", "arm_on_table": "pose", "arm_on_thigh": "pose", "arm_on_own_head": "pose", "arm_over_shoulder": "pose", "own_hands_together": "clasping the hands together", "palms_together": "pressing the palms together", "index_fingers_together": "pose", "arm_support": "pose", "arm_at_side": "pose", "arms_at_sides": "pose", "arm_behind_back": "pose", "arm_behind_head": "pose", "leaning_forward": "pose", "leaning_back": "pose", "leaning": "pose", "reaching": "pose", "playing_with_own_hair": "pose", "hands_on_lap": "pose", "head_down": "bowing the head down", "head_back": "tilting the head back", "head_on_table": "pose", "knees_together_feet_apart": "pose", "knees_apart_feet_together": "pose", "against_glass": "pose", "against_tree": "pose", "against_railing": "pose", "against_door": "pose", "against_fence": "pose", "against_table": "pose", "against_window": "pose", "between_thighs": "body", "tail_between_legs": "tucking the tail between the legs", "leg_between_thighs": "pose", "sitting_on_desk": "pose", "sitting_on_stairs": "pose", "sitting_on_bench": "pose", "sitting_on_object": "pose", "standing_on_liquid": "pose", "on_shoulder": "pose", "animal_on_shoulder": "a small animal on the shoulder", "bird_on_shoulder": "a bird perched on the shoulder", "floating_hair": "hair floating softly in the air", "falling_paper": "scene", "falling_money": "scene", "falling_flower": "scene", "dreaming": "pose", "cold": "pose", "nervous_sweating": "expression", "spoken_blush": "a spoken blush mark", "spoken_sweatdrop": "a spoken sweatdrop mark", "comedic_sweatdrop": "a comedic sweatdrop", "head_steam": "steam rising from the head", "black_tears": "black tears", "blush_visible_through_hair": "a blush visible through the hair", "crying_emoji": "a crying emoji", "smiley_face": "a smiley face", "happy_aura": "a happy aura around her", "darkness": "scene", "dark_room": "scene", "happy_birthday": "other", "happy_new_year": "other", "happy_valentine": "other", "happy_halloween": "other", "happy_anniversary": "other", "happy_holidays": "other"};
 const INFER_RULES = [
   [["ramen", "chopsticks"], ["noodles"]],
   [["cake", "candle"], ["birthday_cake"]],
@@ -679,6 +683,20 @@ const INFER_RULES = [
   [["pill_bottle", "pill"], ["drugs", "medicine"]],
   [["holding_cocktail_shaker", "cocktail_glass"], ["cocktail", "alcohol"]],
   [["izakaya", "beer_mug"], ["beer", "alcohol"]],
+  [["hug", "blush"], ["embarrassed"]],
+  [["kiss", "blush"], ["eye_contact"]],
+  [["imminent_kiss", "looking_at_another"], ["eye_contact"]],
+  [["heads_together", "smile"], ["happy"]],
+  [["hand_on_another's_head", "smile"], ["happy"]],
+  [["looking_afar", "wind"], ["floating_hair"]],
+  [["dreaming", "closed_eyes"], ["sleeping"]],
+  [["cold", "snow"], ["winter"]],
+  [["battle", "weapon"], ["fighting"]],
+  [["after_battle", "sitting"], ["sweat"]],
+  [["happy_birthday", "cake"], ["birthday_cake"]],
+  [["against_window", "rain"], ["looking_afar"]],
+  [["reaching", "looking_at_viewer"], ["reaching_towards_viewer"]],
+  [["hiding", "looking_at_viewer"], ["shy"]],
 ];
 
 async function analyzeOne(bitmap, threshold){
@@ -693,7 +711,7 @@ async function analyzeOne(bitmap, threshold){
     const s = scores[i], t = tags[i];
     if(t.category === 9) rating.push({name:t.name, score:s});
     else if(t.category === 4){ characterAll.push({name:t.name, score:s}); if(s >= 0.75) character.push({name:t.name, score:s}); }
-    else if(s >= threshold || (BOOST_TAGS.has(t.name) && s >= Math.min(threshold, 0.15)) || (FOOD_DRINK_TAGS.has(t.name) && s >= 0.03) || (INSTRUMENT_TAGS.has(t.name) && s >= 0.05) || (EXPRESSION_TAGS.has(t.name) && s >= 0.05) || (SCENE_TAGS.has(t.name) && s >= 0.05) || (POSE_TAGS.has(t.name) && s >= 0.05) || (BODY_TAGS.has(t.name) && s >= 0.05) || (CLOTHING_TAGS.has(t.name) && s >= 0.05) || (COMPOSITION_TAGS.has(t.name) && s >= 0.05) || (LIGHTING_TAGS.has(t.name) && s >= 0.05) || (ANIMAL_TAGS.has(t.name) && s >= 0.05) || (OBJECT_TAGS.has(t.name) && s >= 0.05) || (STYLE_TAGS.has(t.name) && s >= 0.05) || (GORE_TAGS.has(t.name) && s >= 0.05) || (NSFW_TAGS.has(t.name) && s >= 0.05) || (SUBSTANCE_TAGS.has(t.name) && s >= 0.05) || (VEHICLE_SPORT_JOB_TAGS.has(t.name) && s >= 0.05)) general.push({name:t.name, score:s});
+    else if(s >= threshold || (BOOST_TAGS.has(t.name) && s >= Math.min(threshold, 0.15)) || (FOOD_DRINK_TAGS.has(t.name) && s >= 0.03) || (INSTRUMENT_TAGS.has(t.name) && s >= 0.05) || (EXPRESSION_TAGS.has(t.name) && s >= 0.05) || (SCENE_TAGS.has(t.name) && s >= 0.05) || (POSE_TAGS.has(t.name) && s >= 0.05) || (BODY_TAGS.has(t.name) && s >= 0.05) || (CLOTHING_TAGS.has(t.name) && s >= 0.05) || (COMPOSITION_TAGS.has(t.name) && s >= 0.05) || (LIGHTING_TAGS.has(t.name) && s >= 0.05) || (ANIMAL_TAGS.has(t.name) && s >= 0.05) || (OBJECT_TAGS.has(t.name) && s >= 0.05) || (STYLE_TAGS.has(t.name) && s >= 0.05) || (GORE_TAGS.has(t.name) && s >= 0.05) || (NSFW_TAGS.has(t.name) && s >= 0.05) || (SUBSTANCE_TAGS.has(t.name) && s >= 0.05) || (VEHICLE_SPORT_JOB_TAGS.has(t.name) && s >= 0.05) || (SENTENCE_TAGS.has(t.name) && s >= 0.05)) general.push({name:t.name, score:s});
   }
   rating.sort((a,b)=>b.score-a.score);
   character.sort((a,b)=>b.score-a.score);
@@ -2338,7 +2356,7 @@ const PHRASE = {
   'running':'running','kneeling':'kneeling','squatting':'squatting','on_bed':'on a bed','outdoors':'outdoors',
   'indoors':'indoors','white_background':'a plain white background','simple_background':'a simple background',
   'smile':'smiling','open_mouth':'with an open mouth','closed_eyes':'with closed eyes','blush':'blushing',
-  'tears':'with tears','crying':'crying','angry':'angry','serious':'with a serious expression',
+  'tears':'tearful eyes','crying':'crying','angry':'angry','serious':'with a serious expression',
   'cat_ears':'cat ears','dog_ears':'dog ears','fox_ears':'fox ears','bunny_ears':'bunny ears','horns':'horns',
   'demon_horns':'demon horns','wings':'wings','demon_wings':'demon wings','angel_wings':'angel wings',
   'tail':'a tail','cat_tail':'a cat tail','elf':'an elf','demon_girl':'a demon girl','angel':'an angel',
@@ -3213,6 +3231,206 @@ const PHRASE = {
   "bottle_to_cheek":"pressing a cold bottle to the cheek",
   "bottle_between_breasts":"a bottle held between the breasts",
   "alcohol_carton":"a carton of alcohol",
+  "3girls":"three girls",
+  "4girls":"four girls",
+  "5girls":"five girls",
+  "6+girls":"six or more girls",
+  "3boys":"three boys",
+  "4boys":"four boys",
+  "5boys":"five boys",
+  "6+boys":"six or more boys",
+  "looking_ahead":"looking straight ahead",
+  "looking_afar":"looking into the distance",
+  "looking_at_object":"looking at an object",
+  "looking_at_phone":"looking at a phone",
+  "looking_at_animal":"looking at an animal",
+  "looking_at_mirror":"looking into a mirror",
+  "looking_over_eyewear":"looking over the top of the glasses",
+  "staring":"staring intently",
+  "turning_head":"turning the head around",
+  "facing_another":"facing another person",
+  "facing_to_the_side":"facing to the side",
+  "facing_ahead":"facing straight ahead",
+  "facing_back":"facing away with the back turned",
+  "pointing_at_viewer":"pointing at the viewer",
+  "pointing_at_self":"pointing at oneself",
+  "pointing_at_another":"pointing at another person",
+  "pointing_up":"pointing upward",
+  "hug":"hugging another person close",
+  "hug_from_behind":"hugging from behind",
+  "hugging_object":"hugging an object",
+  "pillow_hug":"hugging a pillow",
+  "hugging_doll":"hugging a stuffed doll",
+  "animal_hug":"hugging an animal",
+  "head_hug":"hugging the head close",
+  "kiss":"kissing",
+  "french_kiss":"sharing a deep French kiss",
+  "imminent_kiss":"about to kiss, faces close together",
+  "kissing_cheek":"kissing the cheek",
+  "kissing_forehead":"kissing the forehead",
+  "surprise_kiss":"giving a surprise kiss",
+  "pocky_kiss":"sharing a pocky stick in a pocky kiss",
+  "after_kiss":"just after a kiss",
+  "heads_together":"with heads pressed together",
+  "head_bump":"touching foreheads together",
+  "hand_on_another's_head":"placing a hand on the other person’s head",
+  "hand_on_another's_shoulder":"placing a hand on the other person’s shoulder",
+  "hand_on_another's_face":"cupping the other person’s face with one hand",
+  "hand_on_another's_cheek":"touching the other person’s cheek",
+  "hand_on_another's_chin":"lifting the other person’s chin with one hand",
+  "hand_on_another's_arm":"holding the other person’s arm",
+  "hand_on_another's_chest":"placing a hand on the other person’s chest",
+  "hand_on_another's_back":"placing a hand on the other person’s back",
+  "hand_on_another's_hip":"placing a hand on the other person’s hip",
+  "hand_on_another's_thigh":"placing a hand on the other person’s thigh",
+  "hand_on_another's_stomach":"placing a hand on the other person’s stomach",
+  "hand_on_another's_waist":"placing a hand around the other person’s waist",
+  "hand_on_another's_neck":"placing a hand on the other person’s neck",
+  "hand_on_another's_leg":"placing a hand on the other person’s leg",
+  "hand_on_another's_knee":"placing a hand on the other person’s knee",
+  "hand_on_another's_mouth":"covering the other person’s mouth with one hand",
+  "hand_on_another's_wrist":"holding the other person’s wrist",
+  "hands_on_another's_face":"cupping the other person’s face with both hands",
+  "hands_on_another's_cheeks":"cupping the other person’s cheeks with both hands",
+  "hands_on_another's_shoulders":"placing both hands on the other person’s shoulders",
+  "hands_on_another's_head":"holding the other person’s head with both hands",
+  "hands_on_another's_arm":"holding the other person’s arm with both hands",
+  "hands_on_another's_arms":"holding the other person’s arms",
+  "hands_on_another's_back":"placing both hands on the other person’s back",
+  "hands_on_another's_knees":"placing both hands on the other person’s knees",
+  "hands_on_another's_neck":"placing both hands on the other person’s neck",
+  "hands_on_another's_shoulder":"placing both hands on the other person’s shoulder",
+  "hands_on_another's_stomach":"placing both hands on the other person’s stomach",
+  "hands_on_another's_waist":"holding the other person’s waist with both hands",
+  "arm_around_another's_back":"with an arm around the other person’s back",
+  "arm_around_another's_waist":"with an arm around the other person’s waist",
+  "arms_around_another's_back":"with both arms around the other person’s back",
+  "arms_around_another's_waist":"with both arms around the other person’s waist",
+  "arm_on_another's_head":"resting an arm on the other person’s head",
+  "arm_on_another's_shoulder":"resting an arm on the other person’s shoulder",
+  "arm_grab":"grabbing an arm",
+  "arm_wrestling":"arm wrestling",
+  "lifting_person":"lifting another person up",
+  "carrying_person":"carrying another person",
+  "carrying_over_shoulder":"carrying someone over one shoulder",
+  "carrying_baby":"carrying a baby",
+  "carrying_overhead":"holding something high overhead",
+  "shoulder_carry":"carrying someone on the shoulders",
+  "sitting_on_person":"sitting on another person",
+  "lying_on_person":"lying on top of another person",
+  "leaning_on_person":"leaning against another person",
+  "sleeping_on_person":"sleeping while leaning on another person",
+  "behind_another":"standing behind another person",
+  "giving":"giving something to another person",
+  "catching":"catching something",
+  "chasing":"chasing after someone",
+  "hiding":"hiding",
+  "throwing":"throwing something",
+  "pulling":"pulling something",
+  "fighting":"fighting",
+  "battle":"in the middle of a battle",
+  "after_battle":"in the quiet aftermath of a battle",
+  "aerial_battle":"in an aerial battle",
+  "battle_damage":"with battle damage to the clothes and body",
+  "defeat":"defeated",
+  "arm_up":"raising one arm",
+  "hand_on_own_hip":"placing one hand on the hip",
+  "hand_on_own_face":"placing one hand on the face",
+  "hand_on_own_chin":"placing one hand on the chin",
+  "hand_on_own_head":"placing one hand on the head",
+  "hand_on_own_thigh":"placing one hand on the thigh",
+  "hand_on_own_knee":"placing one hand on the knee",
+  "hand_on_own_arm":"holding the own arm",
+  "hand_on_own_stomach":"placing one hand on the stomach",
+  "hand_on_own_leg":"placing one hand on the leg",
+  "hand_on_own_shoulder":"placing one hand on the shoulder",
+  "hand_on_own_neck":"placing one hand on the neck",
+  "hand_on_own_ankle":"placing one hand on the ankle",
+  "hand_on_own_elbow":"placing one hand on the elbow",
+  "hand_on_own_foot":"placing one hand on the foot",
+  "hand_on_own_hat":"holding the hat with one hand",
+  "hand_on_own_wrist":"holding the own wrist",
+  "hand_on_window":"pressing a hand against the window",
+  "hand_on_mirror":"pressing a hand against the mirror",
+  "hands_on_own_face":"covering the face with both hands",
+  "hands_on_own_chest":"placing both hands on the chest",
+  "hands_on_own_cheeks":"placing both hands on the cheeks",
+  "hands_on_own_knees":"placing both hands on the knees",
+  "hands_on_own_head":"placing both hands on the head",
+  "hands_on_own_thighs":"placing both hands on the thighs",
+  "hands_on_own_chin":"resting the chin on both hands",
+  "hands_on_own_knee":"with both hands on one knee",
+  "hands_on_own_leg":"placing both hands on the leg",
+  "hands_on_own_legs":"placing both hands on the legs",
+  "hands_on_own_neck":"placing both hands on the neck",
+  "hands_on_table":"placing both hands on the table",
+  "arms_on_table":"resting the arms on the table",
+  "arms_on_knees":"resting the arms on the knees",
+  "arm_across_chest":"with an arm across the chest",
+  "arms_across_body":"with arms crossed over the body",
+  "arm_on_table":"resting an arm on the table",
+  "arm_on_thigh":"resting an arm on the thigh",
+  "arm_on_own_head":"resting an arm on the head",
+  "arm_over_shoulder":"draping an arm over the shoulder",
+  "own_hands_together":"with hands clasped together",
+  "palms_together":"with palms pressed together",
+  "index_fingers_together":"touching the index fingers together shyly",
+  "arm_support":"supporting the body with the arms",
+  "arm_at_side":"letting one arm rest at the side",
+  "arms_at_sides":"letting both arms rest at the sides",
+  "arm_behind_back":"holding one arm behind the back",
+  "arm_behind_head":"holding one arm behind the head",
+  "leaning_forward":"leaning forward",
+  "leaning":"leaning casually",
+  "reaching":"reaching out a hand",
+  "playing_with_own_hair":"playing with a strand of hair",
+  "hands_on_lap":"resting both hands on the lap",
+  "head_down":"with the head bowed down",
+  "head_back":"with the head tilted back",
+  "head_on_table":"resting the head on the table",
+  "knees_together_feet_apart":"keeping the knees together and feet apart",
+  "knees_apart_feet_together":"keeping the knees apart and feet together",
+  "against_glass":"pressed against glass",
+  "against_tree":"leaning against a tree",
+  "against_railing":"leaning against a railing",
+  "against_door":"leaning against a door",
+  "against_fence":"leaning against a fence",
+  "against_table":"leaning against a table",
+  "against_window":"leaning against a window",
+  "between_thighs":"between the thighs",
+  "tail_between_legs":"with the tail tucked between the legs",
+  "leg_between_thighs":"with one leg between the other person’s thighs",
+  "sitting_on_desk":"sitting on a desk",
+  "sitting_on_stairs":"sitting on the stairs",
+  "sitting_on_bench":"sitting on a bench",
+  "sitting_on_object":"sitting on an object",
+  "standing_on_liquid":"standing on the surface of the water",
+  "on_shoulder":"perched on a shoulder",
+  "animal_on_shoulder":"with a small animal on the shoulder",
+  "bird_on_shoulder":"with a bird perched on the shoulder",
+  "floating_hair":"with hair floating softly in the air",
+  "falling_paper":"with sheets of paper falling through the air",
+  "falling_money":"with banknotes falling through the air",
+  "falling_flower":"with flowers falling through the air",
+  "dreaming":"dreaming",
+  "cold":"shivering from the cold",
+  "nervous_sweating":"sweating nervously",
+  "spoken_blush":"with a spoken blush mark",
+  "spoken_sweatdrop":"with a spoken sweatdrop mark",
+  "comedic_sweatdrop":"with a comedic sweatdrop",
+  "head_steam":"with steam rising from the head",
+  "blush_visible_through_hair":"with a blush visible through the hair",
+  "crying_emoji":"with a crying emoji",
+  "smiley_face":"with a smiley face",
+  "happy_aura":"surrounded by a happy aura",
+  "darkness":"in deep darkness",
+  "dark_room":"in a dark room",
+  "happy_birthday":"with a happy birthday message",
+  "happy_new_year":"with a happy new year greeting",
+  "happy_valentine":"with a happy Valentine’s Day message",
+  "happy_halloween":"with a happy Halloween greeting",
+  "happy_anniversary":"with a happy anniversary message",
+  "happy_holidays":"with a happy holidays greeting",
 };
 function phrase(name){
   if(PHRASE[name]) return PHRASE[name];
@@ -3245,6 +3463,7 @@ function categorize(name){
   if(COMPOSITION_TAGS.has(name)) return 'composition';
   if(CAT.pose.has(name)) return 'pose';
   if(CAT.expression.has(name)) return 'expression';
+  if(SENTENCE_CATEGORY[name]) return SENTENCE_CATEGORY[name];
   if(CAT.lighting.has(name)) return 'lighting';
   if(CAT.style.has(name) || STYLE_TAGS.has(name) || STYLE_EXTRA_TAGS.has(name)) return 'style';
   if(GORE_TAGS.has(name) || GORE_EXTRA_TAGS.has(name)) return 'feature';
@@ -3299,10 +3518,11 @@ function buildSentencePrompt(tags, rating, selected=[]){
   const realistic = names.has('realistic') || names.has('photorealistic') || names.has('photo_(medium)');
   const is3d = names.has('3d');
   const chibi = names.has('chibi') || names.has('chibi');
-  const subjectTag = ['2girls','2boys','multiple_girls','multiple_boys','1girl','1boy','1other','no_humans'].find(n=>names.has(n));
-  const female = ['1girl','2girls','multiple_girls'].includes(subjectTag);
-  const male = ['1boy','2boys','multiple_boys'].includes(subjectTag);
-  const pron = female ? 'She' : male ? 'He' : 'The character';
+  const subjectTag = ['6+girls','5girls','4girls','3girls','6+boys','5boys','4boys','3boys','2girls','2boys','multiple_girls','multiple_boys','1girl','1boy','1other','no_humans'].find(n=>names.has(n));
+  const female = ['1girl','2girls','3girls','4girls','5girls','6+girls','multiple_girls'].includes(subjectTag);
+  const male = ['1boy','2boys','3boys','4boys','5boys','6+boys','multiple_boys'].includes(subjectTag);
+  const plural = ['2girls','3girls','4girls','5girls','6+girls','2boys','3boys','4boys','5boys','6+boys','multiple_girls','multiple_boys'].includes(subjectTag);
+  const pron = plural ? 'They' : female ? 'She' : male ? 'He' : 'The character';
   const pronObj = female ? 'her' : male ? 'him' : 'them';
   const subject = subjectTag ? phrase(subjectTag) : 'a character';
 
@@ -3329,14 +3549,14 @@ function buildSentencePrompt(tags, rating, selected=[]){
   if(eyes.length) appearance.push(joinEn(eyes));
   if(feat.length) appearance.push(joinEn(feat));
   if(body.length) appearance.push(joinEn(body));
-  if(appearance.length) sentences.push(pron + ' has ' + appearance.join(', ') + '.');
-  if(expr.length) sentences.push((female?'Her':male?'His':'Their') + ' expression is ' + joinEn(expr) + '.');
+  if(appearance.length) sentences.push(pron + (plural?' have ':' has ') + appearance.join(', ') + '.');
+  if(expr.length) sentences.push((plural?'Their':female?'Her':male?'His':'Their') + ' expression is ' + joinEn(expr) + '.');
 
   // 3) 衣装・小物
   const outfit = phrasesOf(g.outfit, 8);
   const acc = phrasesOf(g.accessory, 6);
   if(outfit.length || acc.length){
-    let s = pron + ' wears ' + joinEn([...outfit, ...acc]);
+    let s = pron + (plural?' wear ':' wears ') + joinEn([...outfit, ...acc]);
     if(rating.name === 'explicit') s += ', in an explicit adult scene';
     else if(rating.name === 'questionable') s += ', in a sexually suggestive pose';
     else if(rating.name === 'sensitive') s += ', with a slightly suggestive mood';
@@ -3348,8 +3568,8 @@ function buildSentencePrompt(tags, rating, selected=[]){
   }
 
   // 4) 姿勢・動作
-  const pose = phrasesOf(g.pose, 4);
-  if(pose.length) sentences.push(pron + ' is ' + joinEn(pose) + '.');
+  const pose = phrasesOf(g.pose, 6);
+  if(pose.length) sentences.push(pron + (plural?' are ':' is ') + joinEn(pose) + '.');
 
   // 5) 場面・背景 → 光
   const scene = phrasesOf(g.scene, 6);
@@ -3361,7 +3581,7 @@ function buildSentencePrompt(tags, rating, selected=[]){
   }
 
   // 6) 分類できなかった残り要素
-  const other = phrasesOf((g.other||[]).filter(t=>!['1girl','1boy','2girls','2boys','multiple_girls','multiple_boys','solo','virtual_youtuber','1other','no_humans'].includes(t.name) && !t.name.includes(':') && !t.name.endsWith('_theme') && t.name.length>2), 10);
+  const other = phrasesOf((g.other||[]).filter(t=>!['1girl','1boy','2girls','2boys','3girls','4girls','5girls','6+girls','3boys','4boys','5boys','6+boys','multiple_girls','multiple_boys','solo','virtual_youtuber','1other','no_humans'].includes(t.name) && !t.name.includes(':') && !t.name.endsWith('_theme') && t.name.length>2), 10);
   if(other.length) sentences.push('Additional details: ' + other.join(', ') + '.');
 
   return characterCall(selected) + sentences.join(' ');
@@ -4515,6 +4735,30 @@ $('charSearch').addEventListener('input', ()=>{
   if(lastState) renderCandidates();
 });
 const SUGGEST_GROUPS = [
+  { title:'文章表現・関係性', items:[
+    ['見つめ合う',['eye_contact','looking_at_another']],
+    ['遠くを見る',['looking_afar','floating_hair']],
+    ['振り向く',['looking_back','turning_head']],
+    ['抱き合う',['hug','heads_together']],
+    ['後ろから抱きしめる',['hug_from_behind']],
+    ['キス寸前',['imminent_kiss','eye_contact']],
+    ['頬にキス',['kissing_cheek','blush']],
+    ['頭を寄せ合う',['heads_together','smile']],
+    ['相手の頭に手',['hand_on_another\'s_head','smile']],
+    ['肩にもたれる',['leaning_on_person','closed_eyes']],
+    ['寄り添って眠る',['sleeping_on_person']],
+    ['手を伸ばす',['reaching_towards_viewer']],
+    ['こちらを指さす',['pointing_at_viewer']],
+    ['前かがみ',['leaning_forward','looking_at_viewer']],
+    ['窓にもたれる',['against_window','looking_afar']],
+    ['階段に座る',['sitting_on_stairs']],
+    ['戦いの後',['after_battle','sitting']],
+    ['夢を見る',['dreaming','closed_eyes']],
+    ['幸せな雰囲気',['happy_aura','smile']],
+    ['切ない雰囲気',['looking_afar','tears']],
+    ['誕生日おめでとう',['happy_birthday','birthday_cake']],
+    ['舞い落ちる紙',['falling_paper']],
+  ]},
   { title:'食べ物・飲み物', items:[
     ['ラーメン',["ramen", "chopsticks"]],
     ['寿司',["sashimi"]],
@@ -4904,7 +5148,7 @@ const FIX_RULES = [
   [/猫/, {}, ['cat']],
   [/犬/, {}, ['dog']],
 ];
-const JP_TERMS = [ ['うどん',['udon']], ['そば',['soba']], ['カレーライス',['curry_rice']], ['オムライス',['omurice']], ['焼きそば',['yakisoba']], ['お好み焼き',['okonomiyaki']], ['天ぷら',['tempura']], ['刺身',['sashimi']], ['餅',['mochi']], ['たい焼き',['taiyaki']], ['どら焼き',['dorayaki']], ['和菓子',['wagashi']], ['メロンパン',['melon_bread']], ['クロワッサン',['croissant']], ['バゲット',['baguette']], ['トースト',['toast']], ['ワッフル',['waffle']], ['クレープ',['crepe']], ['スパゲッティ',['spaghetti']], ['パスタ',['pasta']], ['チャーハン',['fried_rice']], ['丼ご飯',['rice_bowl']], ['味噌汁',['miso_soup']], ['中華まん',['baozi']], ['焼肉',['yakiniku']], ['焼き鳥',['yakitori']], ['ハンバーグ',['hamburger_steak']], ['ステーキ',['steak']], ['ソーセージ',['sausage']], ['ベーコン',['bacon']], ['ハム',['ham']], ['目玉焼き',['fried_egg']], ['海老天',['shrimp_tempura']], ['焼き魚',['grilled_fish']], ['ホットドッグ',['hot_dog']], ['タコス',['taco']], ['フライドポテト',['french_fries']], ['ポテトチップス',['potato_chips']], ['プレッツェル',['pretzel']], ['マフィン',['muffin']], ['スコーン',['scone']], ['カップケーキ',['cupcake']], ['チーズケーキ',['cheesecake']], ['誕生日ケーキ',['birthday_cake']], ['マカロン',['macaron']], ['シュークリーム',['cream_puff']], ['ドーナツ（単数）',['donut']], ['チョコレートケーキ',['chocolate_cake']], ['パンケーキの山',['pancake_stack']], ['ソフトクリーム',['soft_serve']], ['かき氷',['shaved_ice']], ['サンデー',['sundae']], ['ミルクシェイク',['milkshake']], ['フラペチーノ',['frappuccino']], ['パイナップル',['pineapple']], ['ブルーベリー',['blueberry']], ['ラズベリー',['raspberry']], ['ザクロ',['pomegranate']], ['梨',['pear']], ['メロン',['melon']], ['ココナッツ',['coconut']], ['トマト',['tomato']], ['じゃがいも',['potato']], ['さつまいも',['sweet_potato']], ['玉ねぎ',['onion']], ['にんにく',['garlic']], ['ブロッコリー',['broccoli']], ['キャベツ',['cabbage']], ['レタス',['lettuce']], ['きゅうり',['cucumber']], ['なす',['eggplant']], ['ピーマン',['bell_pepper']], ['唐辛子',['chili_pepper']], ['とうもろこし',['corn']], ['きのこ',['mushroom']], ['しいたけ',['shiitake']], ['大根',['radish']], ['醤油',['soy_sauce']], ['ケチャップ',['ketchup']], ['マヨネーズ',['mayonnaise']], ['蜂蜜',['honey']], ['ジャム',['jam']], ['バター',['butter']], ['ホイップクリーム',['whipped_cream']], ['ピーナッツ',['peanut']], ['栗',['chestnut']], ['どんぐり',['acorn']], ['緑茶',['green_tea']], ['紅茶',['black_tea']], ['アイスコーヒー',['iced_coffee']], ['ホットチョコレート',['hot_chocolate']], ['オレンジジュース',['orange_juice']], ['レモネード',['lemonade']], ['コーラ',['cola']], ['エナジードリンク',['energy_drink']], ['牛乳パック',['milk_carton']], ['紙パックジュース',['juice_box']], ['缶ジュース',['soda_can']], ['ワインボトル',['wine_bottle']], ['ビール瓶',['beer_bottle']], ['コーヒーカップ',['coffee_cup']], ['カクテルグラス',['cocktail_glass']], ['ビールジョッキ',['beer_mug']], ['コーヒーポット',['coffee_pot']], ['氷（角）',['ice_cube']], ['体についた食べ物',['food_on_body']], ['顔についたチョコ',['chocolate_on_face']], ['顔についたクリーム',['cream_on_face']], ['受け皿',['saucer']], ['ナプキン',['napkin']], ['テーブルクロス',['tablecloth']], ['ピクニックバスケット',['picnic_basket']], ['弁当箱',['lunchbox']], ['焼き菓子作り',['baking']], ['焼いている',['grilling']], ['鍋つかみ',['oven_mitts']], ['パン屋',['bakery']], ['屋台',['food_stand']], ['メニュー',['menu']], ['飴の包み紙',['candy_wrapper']], ['マシュマロ',['marshmallow']], ['綿あめ',['cotton_candy']], ['板チョコ',['chocolate_bar']], ['胸の間の食べ物',['food_between_breasts']], ['胸のチョコ',['chocolate_on_breasts']], ['胸のクリーム',['cream_on_breasts']], ['胸の食べ物',['food_on_breasts']], ['こぼれたミルク',['spilled_milk']], ['アイスを持つ',['holding_ice_cream']], ['バーガーを持つ',['holding_burger']], ['ピザを持つ',['holding_pizza']], ['クッキーを持つ',['holding_cookie']], ['チョコを持つ',['holding_chocolate']],
+const JP_TERMS = [ ["女の子3人",["3girls"]], ["女の子4人",["4girls"]], ["女の子5人",["5girls"]], ["女の子6人以上",["6+girls"]], ["男の子3人",["3boys"]], ["男の子4人",["4boys"]], ["男の子5人",["5boys"]], ["男の子6人以上",["6+boys"]], ["正面を見る",["looking_ahead"]], ["遠くを見る",["looking_afar"]], ["物を見る",["looking_at_object"]], ["動物を見る",["looking_at_animal"]], ["鏡を見る",["looking_at_mirror"]], ["じっと見つめる",["staring"]], ["頭を振り向ける",["turning_head"]], ["相手と向き合う",["facing_another"]], ["横を向く",["facing_to_the_side"]], ["正面を向く",["facing_ahead"]], ["後ろを向く",["facing_back"]], ["こちらを指さす",["pointing_at_viewer"]], ["自分を指さす",["pointing_at_self"]], ["相手を指さす",["pointing_at_another"]], ["上を指さす",["pointing_up"]], ["抱き合う",["hug"]], ["後ろから抱きしめる",["hug_from_behind"]], ["物を抱きしめる",["hugging_object"]], ["枕を抱きしめる",["pillow_hug"]], ["ぬいぐるみを抱きしめる",["hugging_doll"]], ["動物を抱きしめる",["animal_hug"]], ["頭を抱きしめる",["head_hug"]], ["キスする",["kiss"]], ["ディープキス",["french_kiss"]], ["キス寸前",["imminent_kiss"]], ["頬にキスする",["kissing_cheek"]], ["額にキスする",["kissing_forehead"]], ["不意打ちキス",["surprise_kiss"]], ["ポッキーゲーム",["pocky_kiss"]], ["キスの後",["after_kiss"]], ["頭を寄せ合う",["heads_together"]], ["おでこを合わせる",["head_bump"]], ["相手の頭に手",["hand_on_another's_head"]], ["相手の肩に手",["hand_on_another's_shoulder"]], ["相手の顔に手",["hand_on_another's_face"]], ["相手の頬に手",["hand_on_another's_cheek"]], ["相手の顎に手",["hand_on_another's_chin"]], ["相手の腕に手",["hand_on_another's_arm"]], ["相手の胸に手",["hand_on_another's_chest"]], ["相手の背中に手",["hand_on_another's_back"]], ["相手の腰に手",["hand_on_another's_hip"]], ["相手の太ももに手",["hand_on_another's_thigh"]], ["相手のお腹に手",["hand_on_another's_stomach"]], ["相手のウエストに手",["hand_on_another's_waist"]], ["相手の首に手",["hand_on_another's_neck"]], ["相手の脚に手",["hand_on_another's_leg"]], ["相手の膝に手",["hand_on_another's_knee"]], ["相手の口を手で覆う",["hand_on_another's_mouth"]], ["相手の手首を掴む",["hand_on_another's_wrist"]], ["相手の顔を両手で包む",["hands_on_another's_face"]], ["相手の頬を両手で包む",["hands_on_another's_cheeks"]], ["相手の両肩に手",["hands_on_another's_shoulders"]], ["相手の頭を両手で包む",["hands_on_another's_head"]], ["相手の腕に両手",["hands_on_another's_arm"]], ["相手の両腕に手",["hands_on_another's_arms"]], ["相手の背中に両手",["hands_on_another's_back"]], ["相手の両膝に手",["hands_on_another's_knees"]], ["相手の首に両手",["hands_on_another's_neck"]], ["相手の肩に両手",["hands_on_another's_shoulder"]], ["相手のお腹に両手",["hands_on_another's_stomach"]], ["相手のウエストに両手",["hands_on_another's_waist"]], ["相手の背中に腕を回す",["arm_around_another's_back"]], ["相手のウエストに腕を回す",["arm_around_another's_waist"]], ["相手の背中に両腕を回す",["arms_around_another's_back"]], ["相手のウエストに両腕を回す",["arms_around_another's_waist"]], ["相手の頭に腕を乗せる",["arm_on_another's_head"]], ["相手の肩に腕を乗せる",["arm_on_another's_shoulder"]], ["腕を掴む",["arm_grab"]], ["腕相撲",["arm_wrestling"]], ["人を抱き上げる",["lifting_person"]], ["人をおんぶ・抱えて運ぶ",["carrying_person"]], ["赤ちゃんを抱く",["carrying_baby"]], ["頭上に掲げる",["carrying_overhead"]], ["人にもたれかかる",["leaning_on_person"]], ["人に寄りかかって眠る",["sleeping_on_person"]], ["相手の後ろに立つ",["behind_another"]], ["手渡す",["giving"]], ["受け止める",["catching"]], ["引っ張る",["pulling"]], ["戦う",["fighting"]], ["戦いの後",["after_battle"]], ["空中戦",["aerial_battle"]], ["戦闘で傷ついた服・体",["battle_damage"]], ["敗北",["defeat"]], ["片腕を上げる",["arm_up"]], ["腰に片手",["hand_on_own_hip"]], ["顔に片手",["hand_on_own_face"]], ["顎に片手",["hand_on_own_chin"]], ["頭に片手",["hand_on_own_head"]], ["太ももに片手",["hand_on_own_thigh"]], ["膝に片手",["hand_on_own_knee"]], ["自分の腕を掴む",["hand_on_own_arm"]], ["お腹に片手",["hand_on_own_stomach"]], ["脚に片手",["hand_on_own_leg"]], ["肩に片手",["hand_on_own_shoulder"]], ["首に片手",["hand_on_own_neck"]], ["足首に片手",["hand_on_own_ankle"]], ["肘に片手",["hand_on_own_elbow"]], ["足に片手",["hand_on_own_foot"]], ["帽子に片手",["hand_on_own_hat"]], ["手首を掴む",["hand_on_own_wrist"]], ["窓に手をつく",["hand_on_window"]], ["鏡に手をつく",["hand_on_mirror"]], ["顔を両手で覆う",["hands_on_own_face"]], ["胸に両手",["hands_on_own_chest"]], ["頬に両手",["hands_on_own_cheeks"]], ["両膝に両手",["hands_on_own_knees"]], ["頭に両手",["hands_on_own_head"]], ["両太ももに両手",["hands_on_own_thighs"]], ["顎に両手",["hands_on_own_chin"]], ["膝に両手",["hands_on_own_knee"]], ["脚に両手",["hands_on_own_leg"]], ["両脚に両手",["hands_on_own_legs"]], ["首に両手",["hands_on_own_neck"]], ["テーブルに両手",["hands_on_table"]], ["テーブルに腕を置く",["arms_on_table"]], ["膝に腕を置く",["arms_on_knees"]], ["胸の前で腕を交差",["arm_across_chest"]], ["体を抱くように腕を交差",["arms_across_body"]], ["テーブルに腕",["arm_on_table"]], ["太ももに腕",["arm_on_thigh"]], ["頭に腕を乗せる",["arm_on_own_head"]], ["肩越しに腕",["arm_over_shoulder"]], ["自分の手を合わせる",["own_hands_together"]], ["合掌する",["palms_together"]], ["人差し指同士を合わせる",["index_fingers_together"]], ["腕で体を支える",["arm_support"]], ["片腕を下ろす",["arm_at_side"]], ["両腕を下ろす",["arms_at_sides"]], ["片腕を後ろに回す",["arm_behind_back"]], ["頭の後ろに片腕",["arm_behind_head"]], ["前かがみになる",["leaning_forward"]], ["後ろにもたれる",["leaning_back"]], ["髪をいじる",["playing_with_own_hair"]], ["膝の上に両手",["hands_on_lap"]], ["うつむく",["head_down"]], ["頭を後ろに反らす",["head_back"]], ["テーブルに頭を伏せる",["head_on_table"]], ["膝を閉じて足を開く",["knees_together_feet_apart"]], ["膝を開いて足を閉じる",["knees_apart_feet_together"]], ["ガラスに押し付けられる",["against_glass"]], ["木にもたれる",["against_tree"]], ["手すりにもたれる",["against_railing"]], ["ドアにもたれる",["against_door"]], ["フェンスにもたれる",["against_fence"]], ["テーブルにもたれる",["against_table"]], ["窓にもたれる",["against_window"]], ["太ももの間",["between_thighs"]], ["脚の間に尻尾",["tail_between_legs"]], ["相手の太ももの間に脚",["leg_between_thighs"]], ["机に座る",["sitting_on_desk"]], ["階段に座る",["sitting_on_stairs"]], ["ベンチに座る",["sitting_on_bench"]], ["物に座る",["sitting_on_object"]], ["水面に立つ",["standing_on_liquid"]], ["肩の上に乗る",["on_shoulder"]], ["肩に動物",["animal_on_shoulder"]], ["肩に鳥",["bird_on_shoulder"]], ["ふわりと浮く髪",["floating_hair"]], ["舞い落ちる紙",["falling_paper"]], ["舞い落ちるお金",["falling_money"]], ["舞い落ちる花",["falling_flower"]], ["夢を見る",["dreaming"]], ["寒がる",["cold"]], ["緊張で汗をかく",["nervous_sweating"]], ["照れを表す記号",["spoken_blush"]], ["汗を表す記号",["spoken_sweatdrop"]], ["コミカルな汗",["comedic_sweatdrop"]], ["頭から湯気",["head_steam"]], ["髪越しに見える赤面",["blush_visible_through_hair"]], ["泣き顔絵文字",["crying_emoji"]], ["笑顔マーク",["smiley_face"]], ["幸せなオーラ",["happy_aura"]], ["闇",["darkness"]], ["暗い部屋",["dark_room"]], ["誕生日おめでとう",["happy_birthday"]], ["あけましておめでとう",["happy_new_year"]], ["バレンタインおめでとう",["happy_valentine"]], ["ハロウィンおめでとう",["happy_halloween"]], ["記念日おめでとう",["happy_anniversary"]], ["よい休日を",["happy_holidays"]], ["見つめる",["staring"]], ["じっと見る",["staring"]], ["相手を見る",["looking_at_another"]], ["目が合う",["eye_contact"]], ["視線を逸らす",["looking_to_the_side"]], ["抱きしめる",["hug"]], ["キス",["kiss"]], ["頬にキス",["kissing_cheek"]], ["額にキス",["kissing_forehead"]], ["前かがみ",["leaning_forward"]], ["合掌",["palms_together"]], ["抱き上げる",["lifting_person"]], ["指さす",["pointing"]], ["幸せな雰囲気",["happy_aura", "smile"]], ["穏やかな雰囲気",["light_smile", "closed_eyes"]], ["切ない雰囲気",["looking_afar", "tears"]], ["緊張した雰囲気",["nervous_sweating"]], ["仲良し",["heads_together", "smile"]], ["寄り添って眠る",["sleeping_on_person"]], ['うどん',['udon']], ['そば',['soba']], ['カレーライス',['curry_rice']], ['オムライス',['omurice']], ['焼きそば',['yakisoba']], ['お好み焼き',['okonomiyaki']], ['天ぷら',['tempura']], ['刺身',['sashimi']], ['餅',['mochi']], ['たい焼き',['taiyaki']], ['どら焼き',['dorayaki']], ['和菓子',['wagashi']], ['メロンパン',['melon_bread']], ['クロワッサン',['croissant']], ['バゲット',['baguette']], ['トースト',['toast']], ['ワッフル',['waffle']], ['クレープ',['crepe']], ['スパゲッティ',['spaghetti']], ['パスタ',['pasta']], ['チャーハン',['fried_rice']], ['丼ご飯',['rice_bowl']], ['味噌汁',['miso_soup']], ['中華まん',['baozi']], ['焼肉',['yakiniku']], ['焼き鳥',['yakitori']], ['ハンバーグ',['hamburger_steak']], ['ステーキ',['steak']], ['ソーセージ',['sausage']], ['ベーコン',['bacon']], ['ハム',['ham']], ['目玉焼き',['fried_egg']], ['海老天',['shrimp_tempura']], ['焼き魚',['grilled_fish']], ['ホットドッグ',['hot_dog']], ['タコス',['taco']], ['フライドポテト',['french_fries']], ['ポテトチップス',['potato_chips']], ['プレッツェル',['pretzel']], ['マフィン',['muffin']], ['スコーン',['scone']], ['カップケーキ',['cupcake']], ['チーズケーキ',['cheesecake']], ['誕生日ケーキ',['birthday_cake']], ['マカロン',['macaron']], ['シュークリーム',['cream_puff']], ['ドーナツ（単数）',['donut']], ['チョコレートケーキ',['chocolate_cake']], ['パンケーキの山',['pancake_stack']], ['ソフトクリーム',['soft_serve']], ['かき氷',['shaved_ice']], ['サンデー',['sundae']], ['ミルクシェイク',['milkshake']], ['フラペチーノ',['frappuccino']], ['パイナップル',['pineapple']], ['ブルーベリー',['blueberry']], ['ラズベリー',['raspberry']], ['ザクロ',['pomegranate']], ['梨',['pear']], ['メロン',['melon']], ['ココナッツ',['coconut']], ['トマト',['tomato']], ['じゃがいも',['potato']], ['さつまいも',['sweet_potato']], ['玉ねぎ',['onion']], ['にんにく',['garlic']], ['ブロッコリー',['broccoli']], ['キャベツ',['cabbage']], ['レタス',['lettuce']], ['きゅうり',['cucumber']], ['なす',['eggplant']], ['ピーマン',['bell_pepper']], ['唐辛子',['chili_pepper']], ['とうもろこし',['corn']], ['きのこ',['mushroom']], ['しいたけ',['shiitake']], ['大根',['radish']], ['醤油',['soy_sauce']], ['ケチャップ',['ketchup']], ['マヨネーズ',['mayonnaise']], ['蜂蜜',['honey']], ['ジャム',['jam']], ['バター',['butter']], ['ホイップクリーム',['whipped_cream']], ['ピーナッツ',['peanut']], ['栗',['chestnut']], ['どんぐり',['acorn']], ['緑茶',['green_tea']], ['紅茶',['black_tea']], ['アイスコーヒー',['iced_coffee']], ['ホットチョコレート',['hot_chocolate']], ['オレンジジュース',['orange_juice']], ['レモネード',['lemonade']], ['コーラ',['cola']], ['エナジードリンク',['energy_drink']], ['牛乳パック',['milk_carton']], ['紙パックジュース',['juice_box']], ['缶ジュース',['soda_can']], ['ワインボトル',['wine_bottle']], ['ビール瓶',['beer_bottle']], ['コーヒーカップ',['coffee_cup']], ['カクテルグラス',['cocktail_glass']], ['ビールジョッキ',['beer_mug']], ['コーヒーポット',['coffee_pot']], ['氷（角）',['ice_cube']], ['体についた食べ物',['food_on_body']], ['顔についたチョコ',['chocolate_on_face']], ['顔についたクリーム',['cream_on_face']], ['受け皿',['saucer']], ['ナプキン',['napkin']], ['テーブルクロス',['tablecloth']], ['ピクニックバスケット',['picnic_basket']], ['弁当箱',['lunchbox']], ['焼き菓子作り',['baking']], ['焼いている',['grilling']], ['鍋つかみ',['oven_mitts']], ['パン屋',['bakery']], ['屋台',['food_stand']], ['メニュー',['menu']], ['飴の包み紙',['candy_wrapper']], ['マシュマロ',['marshmallow']], ['綿あめ',['cotton_candy']], ['板チョコ',['chocolate_bar']], ['胸の間の食べ物',['food_between_breasts']], ['胸のチョコ',['chocolate_on_breasts']], ['胸のクリーム',['cream_on_breasts']], ['胸の食べ物',['food_on_breasts']], ['こぼれたミルク',['spilled_milk']], ['アイスを持つ',['holding_ice_cream']], ['バーガーを持つ',['holding_burger']], ['ピザを持つ',['holding_pizza']], ['クッキーを持つ',['holding_cookie']], ['チョコを持つ',['holding_chocolate']],
 ['青い輪郭線',['blue_outline']],
 ['茶色い輪郭線',['brown_outline']],
 ['緑の輪郭線',['green_outline']],
@@ -9954,7 +10198,7 @@ function renderLineart(){
     g.items.forEach(([label, addTags])=>{
       const b = document.createElement('button');
       const key = '線画:' + g.title + ':' + label;
-      b.className = 'chip' + (appliedSuggest.has(key) ? ' on' : '');
+      b.className = 'chip' + ((label==='bit_Lock'||label==='Anime Style') ? ' user' : '') + (appliedSuggest.has(key) ? ' on' : '');
       b.textContent = label;
       b.onclick = ()=>keepScroll(()=>{
         if(appliedSuggest.has(key)){
