@@ -380,7 +380,7 @@ async function loadSession(){
 }
 
 /* ---------- 画像前処理・推論 ---------- */
-function preprocess(bitmap){
+function preprocess(bitmap, variant){
   const S = 448;
   const canvas = document.createElement('canvas'); canvas.width = S; canvas.height = S;
   const ctx = canvas.getContext('2d', { willReadFrequently:true });
@@ -388,7 +388,16 @@ function preprocess(bitmap){
   const w = bitmap.width, h = bitmap.height;
   const scale = S / Math.max(w,h);
   const dw = Math.round(w*scale), dh = Math.round(h*scale);
-  ctx.drawImage(bitmap, Math.round((S-dw)/2), Math.round((S-dh)/2), dw, dh);
+  if(variant==='flip'){
+    ctx.save(); ctx.translate(S,0); ctx.scale(-1,1);
+    ctx.drawImage(bitmap, Math.round((S-dw)/2), Math.round((S-dh)/2), dw, dh);
+    ctx.restore();
+  } else if(variant==='crop'){
+    const cw=Math.min(w,h), cx=Math.round((w-cw)/2), cy=0;
+    ctx.drawImage(bitmap, cx, cy, cw, cw, 0, 0, S, S);
+  } else {
+    ctx.drawImage(bitmap, Math.round((S-dw)/2), Math.round((S-dh)/2), dw, dh);
+  }
   const data = ctx.getImageData(0,0,S,S).data;
   const input = new Float32Array(S*S*3);
   for(let i=0, j=0; i<data.length; i+=4, j+=3){
@@ -977,10 +986,18 @@ const INFER_RULES = [
 async function analyzeOne(bitmap, threshold){
   const sess = await loadSession();
   const tags = await loadTags();
-  const input = preprocess(bitmap);
-  const tensor = new ort.Tensor('float32', input, [1,448,448,3]);
-  const out = await sess.run({ input: tensor });
-  const scores = out.output.data;
+  // 2回読み: 全体 + 左右反転 + 上部切り取り（顔まわり）を平均して誤爆を減らす
+  const variants = [undefined, 'flip', 'crop'];
+  let scores = null;
+  for(const v of variants){
+    const input = preprocess(bitmap, v);
+    const tensor = new ort.Tensor('float32', input, [1,448,448,3]);
+    const out = await sess.run({ input: tensor });
+    const d = out.output.data;
+    if(!scores) scores = new Float32Array(d);
+    else for(let i=0;i<d.length;i++) scores[i] += d[i];
+  }
+  for(let i=0;i<scores.length;i++) scores[i] /= variants.length;
   const rating = [], character = [], general = [], characterAll = [];
   for(let i=0;i<tags.length;i++){
     const s = scores[i], t = tags[i];
