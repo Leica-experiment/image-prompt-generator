@@ -41,6 +41,7 @@
   #btnTag{background:var(--clay);}
   #btnTag:active{background:var(--clay-dark);}
   #btnSentence{background:var(--sage);}
+  #btnComp{background:#6b5b73;}
   #btnSentence:active{background:var(--sage-dark);}
   .buttons button:disabled{opacity:.45; cursor:default;}
   #status{color:var(--muted); font-size:13px; min-height:22px; margin:8px 2px 0;}
@@ -153,6 +154,7 @@
   <div class="buttons">
     <button id="btnTag">タグで生成</button>
     <button id="btnSentence">文章で生成</button>
+    <button id="btnComp">【】構図出力</button>
   </div>
 
   <div class="langRow">
@@ -8633,6 +8635,66 @@ function buildJpTags(tags, rating, selected=[]){
 }
 
 
+
+/* 【】構図出力: 主題/主体/人物・表情/服装・ポーズ/背景・光/構図・カメラ/質感・スタイル */
+function imageTone(){
+  try{
+    const im=images[0]; if(!im||!im.bitmap) return null;
+    const c=document.createElement('canvas'); c.width=32; c.height=32;
+    const x=c.getContext('2d',{willReadFrequently:true});
+    x.drawImage(im.bitmap,0,0,32,32);
+    const d=x.getImageData(0,0,32,32).data;
+    let r=0,g=0,b=0,n=0;
+    for(let i=0;i<d.length;i+=4){r+=d[i];g+=d[i+1];b+=d[i+2];n++;}
+    r/=n;g/=n;b/=n;
+    return {warm:r>b+12, cool:b>r+12, dark:(r+g+b)/3<90, bright:(r+g+b)/3>170,
+            aspect: im.bitmap.width+':'+im.bitmap.height,
+            portrait: im.bitmap.height>im.bitmap.width};
+  }catch(e){ return null; }
+}
+function buildComposition(tags, rating, selected, lang){
+  const jp = lang==='jp';
+  const sel = selected||[];
+  const names = tags.filter(t=>!sel.includes(t.name)).map(t=>t.name);
+  const has = n=>names.includes(n);
+  const byCat = (cats,cap)=>names.filter(n=>cats.includes(categorize(n))).slice(0,cap||12);
+  const fmt = list=> jp ? list.map(jpTag).join('、') : list.map(phrase).join(', ');
+  const tone = imageTone();
+  const charName = sel.map(n=>{const m=PROFILES.find(v=>v.tag===n); return m?(jp?profileLabel(m):phrase(n)):phrase(n);}).join(jp?'、':', ');
+  const subjectTags = names.filter(n=>/^(1girl|2girls|multiple_girls|1boy|2boys|multiple_boys|solo|no_humans)$/.test(n));
+  const face = [...byCat(['hair'],8), ...byCat(['eyes'],4), ...byCat(['expression'],6), ...byCat(['feature'],6)];
+  const outfitPose = [...byCat(['outfit'],10), ...byCat(['accessory'],6), ...byCat(['pose'],8), ...byCat(['body'],5)];
+  const sceneLight = [...byCat(['scene'],10), ...byCat(['lighting'],8)];
+  const comp = byCat(['composition'],8);
+  const style = byCat(['style'],8);
+  const themeBits = [...sceneLight.slice(0,2), ...face.slice(0,1)];
+  const L = jp ? {
+    theme:'主題', subject:'主体', face:'人物・表情', outfit:'服装・ポーズ',
+    scene:'背景・光', comp:'構図・カメラ', style:'質感・スタイル',
+    none:'読み取り要素なし', portrait:'縦長', landscape:'横長',
+    warm:'暖色寄りの光', cool:'寒色寄りの光', dark:'暗めのトーン', bright:'明るいトーン',
+    center:'主体を中心に置く'
+  } : {
+    theme:'Theme', subject:'Subject', face:'Person & Expression', outfit:'Outfit & Pose',
+    scene:'Background & Light', comp:'Composition & Camera', style:'Texture & Style',
+    none:'no elements detected', portrait:'portrait orientation', landscape:'landscape orientation',
+    warm:'warm-toned light', cool:'cool-toned light', dark:'dark overall tone', bright:'bright overall tone',
+    center:'subject placed at the center'
+  };
+  const toneBits=[];
+  if(tone){ if(tone.warm)toneBits.push(L.warm); if(tone.cool)toneBits.push(L.cool);
+            if(tone.dark)toneBits.push(L.dark); if(tone.bright)toneBits.push(L.bright); }
+  const lines=[];
+  lines.push(L.theme+'：\n'+(themeBits.length?fmt(themeBits):L.none)+(jp?'。':'.'));
+  lines.push(L.subject+'：\n'+([charName, fmt(subjectTags), fmt(comp.slice(0,3))].filter(Boolean).join(jp?'。':'. ')||L.none)+(jp?'。':'.'));
+  lines.push(L.face+'：\n'+(face.length?fmt(face):L.none)+(jp?'。':'.'));
+  lines.push(L.outfit+'：\n'+(outfitPose.length?fmt(outfitPose):L.none)+(jp?'。':'.'));
+  lines.push(L.scene+'：\n'+([fmt(sceneLight), toneBits.join(jp?'、':', ')].filter(Boolean).join(jp?'。':'. ')||L.none)+(jp?'。':'.'));
+  lines.push(L.comp+'：\n'+([fmt(comp), tone?((tone.portrait?L.portrait:L.landscape)+' '+tone.aspect):'', L.center].filter(Boolean).join(jp?'。':'. '))+(jp?'。':'.'));
+  lines.push(L.style+'：\n'+([fmt(style), toneBits.join(jp?'、':', ')].filter(Boolean).join(jp?'。':'. ')||L.none)+(jp?'。':'.'));
+  return lines.join('\n\n');
+}
+
 function buildJpSentence(tags, rating, selected){
   const sel = selected || [];
   const selNames = sel.map(n=>{
@@ -8727,9 +8789,13 @@ function renderOutput(){
   const rating = EXPLICIT_TAGS.some(n=>effTags.some(t=>t.name===n)) ? 'explicit' : lastState.rating;
   $('promptTitle').textContent = mode === 'tag'
     ? 'プロンプト（タグ形式・' + (tagLang === 'jp' ? '日本語' : '英語') + '）'
+    : mode === 'composition'
+    ? '【】構図出力（' + (tagLang === 'jp' ? '日本語' : '英語') + '）'
     : 'プロンプト（文章形式・' + (tagLang === 'jp' ? '日本語' : '英語') + '）';
   $('promptText').value = mode === 'tag'
     ? (tagLang === 'jp' ? buildJpTags(effTags, rating, sel) : buildTagPrompt(effTags, rating, sel))
+    : mode === 'composition'
+    ? buildComposition(effTags, rating, sel, tagLang)
     : (tagLang === 'jp' ? buildJpSentence(effTags, rating, sel) : buildSentencePrompt(effTags, rating, sel));
   $('jpText').value = buildJpTags(effTags, rating, sel);
   const sentence = buildSentencePrompt(effTags, rating, sel);
@@ -17392,7 +17458,7 @@ async function generate(mode){
   if(busy) return;
   if(!images.length){ setStatus('先に画像を添付してください。'); return; }
   busy = true;
-  $('btnTag').disabled = true; $('btnSentence').disabled = true;
+  $('btnTag').disabled = true; $('btnSentence').disabled = true; $('btnComp').disabled = true;
   $('outPrompt').hidden = true; $('outJp').hidden = true; $('outNegative').hidden = true; $('editBox').hidden = true; $('plansBox').hidden = true;
   setStatus(mode === 'tag' ? 'タグ形式で生成しています…' : '文章形式で生成しています…');
   try{
@@ -17482,7 +17548,7 @@ async function generate(mode){
     setStatus('読み込みに失敗しました。通信環境を確認して、もう一度試してください。（' + (e.message || e) + '）');
   }finally{
     busy = false;
-    $('btnTag').disabled = false; $('btnSentence').disabled = false;
+    $('btnTag').disabled = false; $('btnSentence').disabled = false; $('btnComp').disabled = false;
     setTimeout(()=>setProgress(null), 600);
   }
 }
@@ -17624,6 +17690,7 @@ const _bq=$('btnQwen'); if(_bq) _bq.addEventListener('click', runQwen);
 
 $('btnTag').addEventListener('click', ()=>generate('tag'));
 $('btnSentence').addEventListener('click', ()=>generate('sentence'));
+$('btnComp').addEventListener('click', ()=>generate('composition'));
 </script>
 </body>
 </html>
