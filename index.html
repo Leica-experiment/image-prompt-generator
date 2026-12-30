@@ -15999,7 +15999,6 @@ async function generate(mode){
   if(!images.length){ setStatus('先に画像を添付してください。'); return; }
   busy = true;
   $('btnTag').disabled = true; $('btnSentence').disabled = true;
-$('vitBtn').onclick=()=>{ modelMode = modelMode==='vit' ? 'convnext' : 'vit'; $('vitBtn').textContent = modelMode==='vit' ? '任意モード（試験中）: 高精度モデル使用中（押すと通常に戻る）' : '任意モード（試験中）: 高精度モデルで再生成'; generate('tag'); };
   $('outPrompt').hidden = true; $('outJp').hidden = true; $('outNegative').hidden = true; $('editBox').hidden = true; $('plansBox').hidden = true;
   setStatus(mode === 'tag' ? 'タグ形式で生成しています…' : '文章形式で生成しています…');
   try{
@@ -16230,6 +16229,7 @@ async function runQwen(){
 const _bq=$('btnQwen'); if(_bq) _bq.addEventListener('click', runQwen);
 
 $('btnTag').addEventListener('click', ()=>generate('tag'));
+$('vitBtn').onclick=()=>{ modelMode = modelMode==='vit' ? 'convnext' : 'vit'; $('vitBtn').textContent = modelMode==='vit' ? '任意モード（試験中）: 高精度モデル使用中（押すと通常に戻る）' : '任意モード（試験中）: 高精度モデルで再生成'; generate('tag'); };
 $('btnSentence').addEventListener('click', ()=>generate('sentence'));
 </script>
 </body>
