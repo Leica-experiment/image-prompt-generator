@@ -382,6 +382,8 @@ const BOOST_TAGS = new Set([
 'sex','penis','pussy','nipples','nude','completely_nude','topless','bottomless','oral','vaginal','anal','fellatio','cunnilingus','paizuri','masturbation','cum','ejaculation','semen','pussy_juice','erection','testicles','anus','clitoris','labia','bondage','bdsm','tentacles','after_sex','sex_toy','dildo','vibrator','condom','saliva','sweat','wet','wet_clothes','see-through','transparent','torn_clothes','underwear','bra','panties','lingerie','bikini','swimsuit','cleavage','navel','midriff','bare_shoulders','off_shoulder','thighs','ass','groin','armpits','feet','tongue_out','drooling','blush','ahegao','heart-shaped_pupils','censored','uncensored','mosaic_censoring','bar_censor','pubic_hair','cameltoe','bulge','garter_straps','thigh_strap','fishnets','latex','leather','collar','leash','handcuffs','blindfold','gag','rope','shibari','whip','spanking','impregnation','pregnant','lactation','breast_milk','urine','pee','vomit','blood','guro','intestines','amputee','wound','injury','corpse','death','torture','organs','decapitation','severed_head','severed_limb','exposed_brain','skull','skeleton','zombie','disembowelment','gore','blood_on_face','blood_on_hands','blood_splatter','bloody','scar','bruise','broken_bone','burn','stabbing','gunshot_wound','cigarette','holding_cigarette','cigarette_pack','smoking','smoking_pipe','holding_smoking_pipe','alcohol','beer','beer_mug','beer_can','beer_bottle','wine','wine_glass','wine_bottle','red_wine','sake','sake_bottle','drunk','syringe','holding_syringe','pill','drugs','drugged','needle','holding_needle','whiskey','champagne','champagne_flute','cocktail','cocktail_glass','holding_bottle','bottle','gun','handgun','rifle','weapon','knife','sword','blood_on_weapon'
 ]);
 
+/* PixAI Tagger v1.0語彙のうちWD語彙に無いNSFW・グロ・薬物系タグ（2026-12-30実装。モデル出力では出ないが、修正入力・タグ追加・候補で使える） */
+const PIXAI_EXTRA_TAGS = new Set(['spreading_own_pussy','teamwork_(sexual)','grabbing_another\'s_penis','pussyjob','spreading_another\'s_pussy','grabbed_by_tentacles','futa_without_pussy','presenting_pussy','blood_drip','tentacle_in_mouth','scar_on_shoulder','smoking_barrel','half-spread_pussy','cum_on_legwear','gigantic_penis','lipstick_mark_on_penis','self-harm_scar','nipple_rub','masturbation_under_clothes','scar_on_back','saliva_on_penis','implied_after_sex','nipple_indents','blood_from_forehead','scars_all_over','cumdrip_from_penis','blood_on_chest','ero_guro','blood_on_breasts','blood_on_neck','covered_pussy','tape_bondage','cumdump','scar_on_tail','blood_on_wall','penis_on_pussy','large_syringe','blowing_smoke','mole_on_pussy','censored_with_cum','alcohol_carton','animal_sexualization','blood_halo','blue_blood','piledriver_(sex)','excessive_pussy_juice','smelling_penis','hand_on_own_penis','penis_measuring','pussy_juice_on_fingers','tentacle_girl','cum_through_clothes','pussy_focus','penis_tentacle','deep_wound','blood_in_mouth','blue_nipples','oyakodon_(sex)','bisexual_male','cum_bubble','penis_under_another\'s_clothes','blood_on_body','pussy_cutout','cum_on_floor','cum_in_cup','penis_on_stomach','cum_on_fingers','blood_spray','colored_smoke','lighting_cigarette','cum_on_back','penis_on_head','penis_over_one_eye','chocolate_on_nipples','precum_through_clothes','sucking_male_nipple','tickle_torture','cum_on_chest','mutual_orgasm','scar_on_breast','blood_on_mouth','extra_penises','yellow_blood','colored_pussy','smoking_pipe_in_mouth','ofuda_on_pussy','nipple_penetration','foot_pussy','scar_across_eyebrow','spiked_penis','ofuda_on_nipples','hypnosis_app','precum_string','tentacle_tail','mixed-sex_combat','cum_on_armpits','sexual_harassment','penis_piercing','black_blood','sexualized_chibi','wiping_blood','clothed_after_sex','blood_on_gloves','aphrodisiac','panties_on_penis','small_penis_humiliation','penis_ribbon','tentacle_on_penis','requesting_internal_cumshot','purple_nipples','injection','cum_in_panties','stealth_masturbation','bouncing_penis','bondage_mittens','sex_toy_pull','penis_out_of_frame','too_many_sex_toys','orgasm_denial','long_nipples','nipple_tweak_through_clothes','psychedelic','marijuana','smoke_grenade','no_smoking','implied_bisexual','licking_blood','blood_trail','nipple_bells','tentacle_clothes','blood_drop','cigarette_butt','sex_with_insects','nipple_tag','projectile_cumdrip','wireless_sex_toy_controller','mechanical_tentacles','blood_on_feet','sex_ed','purple_blood','public_masturbation','single_nipple_piercing','blood_on_cheek','green_blood','predicament_bondage','colored_penis','cigarette_kiss','chocolate_on_pussy','penis_milking','nipple_torture','kneepit_sex','nipple_press','cum_on_food','nipple_tassels','sexual_exercising','snake_bondage','scar_on_chin','no_scar','cum_in_urethra','blood_on_armor','nipples_pressed_together','biting_nipple','scared_to_sleep_alone','fake_blood','scar_on_lip','sexting','cum_in_footwear','pussy_sandwich']);
 /* 飲み物・食べ物は低スコアでも拾う */
 const FOOD_DRINK_TAGS = new Set(['drink','drinking','cup','drinking_glass','glass','mug','teacup','coffee_mug','disposable_cup','bottle','water_bottle','can','drink_can','drinking_straw','ice','water','coffee','tea','milk','juice','soda','cola','bubble_tea','beer','wine','sake','cocktail','champagne','whiskey','alcohol','food','cake','cake_slice','bread','burger','pizza','sushi','sandwich','cookie','chocolate','candy','ice_cream','parfait','pudding','doughnut','pancake','fruit','apple','banana','strawberry','lemon','orange_(fruit)','grapes','watermelon','peach','cherry','egg','meat','noodles','rice','onigiri','soup','salad','cheese','french_fries','popcorn','bento','holding_cup','holding_bottle','holding_can','holding_food','holding_drink','eating','fork','spoon','chopsticks','plate','bowl']);
 /* 楽器・音楽小物は低スコアでも拾う（2026-12-30 楽器分野調査。tags.csv実在分のみ） */
@@ -572,7 +574,7 @@ const PHRASE = {
   'vampire':'a vampire','witch':'a witch','maid':'a maid','nurse':'a nurse','nun':'a nun',
   'school_uniform':'a school uniform','maid_outfit':'a maid outfit','swimsuit':'a swimsuit','bikini':'a bikini',
   'dress':'a dress','skirt':'a skirt','shorts':'shorts','jacket':'a jacket','hoodie':'a hoodie','sweater':'a sweater',
-  'turtleneck':'a turtleneck','shirt':'a shirt','crop_top':'a crop top','lingerie':'lingerie','underwear':'underwear',
+  'psychedelic':'psychedelic, trippy colors','marijuana':'marijuana','aphrodisiac':'an aphrodisiac','injection':'an injection','ero_guro':'erotic gore','deep_wound':'a deep wound','blood_spray':'spraying blood','tape_bondage':'tape bondage','hypnosis_app':'a hypnosis app','lighting_cigarette':'lighting a cigarette','blowing_smoke':'blowing smoke','turtleneck':'a turtleneck','shirt':'a shirt','crop_top':'a crop top','lingerie':'lingerie','underwear':'underwear',
   'panties':'panties','bra':'a bra','thighhighs':'thighhigh stockings','pantyhose':'pantyhose','socks':'socks',
   'shoes':'shoes','sneakers':'sneakers','boots':'boots','gloves':'gloves','hat':'a hat','ribbon':'a ribbon',
   'hair_bow':'a hair bow','hair_ornament':'a hair ornament','glasses':'glasses','sunglasses':'sunglasses',
@@ -1081,6 +1083,7 @@ function categorize(name){
   if(BODY_TAGS.has(name)) return 'body';
   if(/(dress|skirt|shirt|uniform|swimsuit|bikini|kimono|yukata|hoodie|sweater|jacket|coat|pants|shorts|jeans|leggings|pantyhose|thighhighs|socks|stockings|shoes|boots|sneakers|sandals|heels|lingerie|underwear|panties|bra|camisole|tank_top|crop_top|turtleneck|suit|armor|robe|cloak|cape|apron|leotard|bodysuit|onesie|pajamas|nightgown|gown|tuxedo|vest|cardigan|blazer|blouse|tunic|overalls|jumpsuit|romper|sarong|loincloth|fundoshi|hakama|haori|miko|nun|maid|nurse|police|military|school_swimsuit|competition_swimsuit|maid_outfit|bunny_suit|playboy_bunny|china_dress|qipao|hanfu|dirndl|lolita_fashion|gothic_lolita|jirai_kei|school_uniform|serafuku|sailor_collar|gym_uniform|buruma|track_suit|cheerleader|idol|magical_girl|witch_hat|pointy_hat|sleeves|footwear|strap|legwear|armwear|neckwear|headwear|eyewear|swimwear|sleepwear|sportswear|formal|casual)/.test(name)) return 'outfit';
   if(/(ribbon|bow|hat|cap|glasses|sunglasses|earrings|necklace|choker|collar|headphones|gloves|bracelet|ring|watch|bag|backpack|umbrella|sword|katana|gun|weapon|staff|wand|shield|book|phone|microphone|guitar|violin|piano|flower|hair_ornament|hairpin|hairclip|headband|tiara|crown|mask|scarf|tie|necktie|bowtie|belt|chain|piercing|ear_piercing|navel_piercing|tongue_piercing|lip_piercing|nose_piercing|eyebrow_piercing|hair_bow|hair_ribbon|hair_flower|hair_bobbles|hair_tubes|hair_rings|hair_bun|hair_buns|hair_stick|hair_beads|hair_bell|hair_bells)/.test(name)) return 'accessory';
+  if(PIXAI_EXTRA_TAGS.has(name)) return /(blood|scar|wound|guro)/.test(name) ? 'feature' : (name==='psychedelic' ? 'style' : 'body');
   if(INSTRUMENT_TAGS.has(name)) return 'accessory';
   if(CAT.scene.has(name) || name.endsWith('_background') || name.includes('_sky') || name.startsWith('in_') || name.startsWith('at_')) return 'scene';
   return 'other';
@@ -2571,6 +2574,50 @@ const FIX_RULES = [
   [/犬/, {}, ['dog']],
 ];
 const JP_TERMS = [
+['サイケデリック',['psychedelic']],
+['サイケ',['psychedelic']],
+['幻覚っぽい',['psychedelic']],
+['マリファナ',['marijuana']],
+['大麻',['marijuana']],
+['媚薬',['aphrodisiac']],
+['注射',['injection']],
+['大きな注射器',['large_syringe']],
+['エログロ',['ero_guro']],
+['深い傷',['deep_wound']],
+['血しぶき',['blood_spray']],
+['血が滴る',['blood_drip']],
+['血の跡',['blood_trail']],
+['偽物の血',['fake_blood']],
+['青い血',['blue_blood']],
+['黒い血',['black_blood']],
+['紫の血',['purple_blood']],
+['緑の血',['green_blood']],
+['黄色い血',['yellow_blood']],
+['血を舐める',['licking_blood']],
+['血を拭う',['wiping_blood']],
+['全身傷だらけ',['scars_all_over']],
+['自傷の傷跡',['self-harm_scar']],
+['テープ緊縛',['tape_bondage']],
+['拘束ミトン',['bondage_mittens']],
+['くすぐり拷問',['tickle_torture']],
+['乳首責め',['nipple_torture']],
+['触手に掴まれる',['grabbed_by_tentacles']],
+['触手服',['tentacle_clothes']],
+['機械触手',['mechanical_tentacles']],
+['催眠アプリ',['hypnosis_app']],
+['タバコに火をつける',['lighting_cigarette']],
+['タバコの吸い殻',['cigarette_butt']],
+['煙を吐く',['blowing_smoke']],
+['色のついた煙',['colored_smoke']],
+['禁煙',['no_smoking']],
+['酒の紙パック',['alcohol_carton']],
+['事後',['implied_after_sex']],
+['事後の服',['clothed_after_sex']],
+['絶頂を我慢',['orgasm_denial']],
+['同時絶頂',['mutual_orgasm']],
+['公開オナニー',['public_masturbation']],
+['こっそりオナニー',['stealth_masturbation']],
+['服の下でオナニー',['masturbation_under_clothes']],
 ['手の爪',['fingernails']],
 ['足の爪',['toenails']],
 ['足の指',['toes']],
@@ -5859,6 +5906,7 @@ async function setupSuggest(){
   const rows = await loadTags().catch(()=>[]);
   const dl = $('tagSuggest');
   const names = rows.filter(r=>r.category===0 || r.category===4).map(r=>r.name);
+  PIXAI_EXTRA_TAGS.forEach(n=>names.push(n));
   PROFILES.forEach(m=>names.push(m.ja));
   dl.innerHTML = names.map(n=>'<option value="' + n + '">').join('');
 }
