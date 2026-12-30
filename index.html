@@ -3705,6 +3705,14 @@ function applyTransform(group, addTags){
       else lastState.removed.add(t.name);
     }
   });
+  const conflicts = conflictRemovals(addTags);
+  (lastState.effTags||[]).forEach(t=>{
+    if(conflicts.has(t.name)){
+      lastState.lastRemoved.add(t.name);
+      if(lastState.added.includes(t.name)) lastState.added = lastState.added.filter(n=>n!==t.name);
+      else lastState.removed.add(t.name);
+    }
+  });
   addTags.forEach(n=>{
     lastState.removed.delete(n);
     if(!lastState.added.includes(n) && !lastState.tags.some(t=>t.name===n)) lastState.added.push(n);
@@ -8125,6 +8133,44 @@ function applyFixText(){
   renderOutput();
   showReoutput();
 }
+
+/* 矛盾タグの整理: 修正で足したタグと矛盾する既存タグを消す（やめたら戻る） */
+const CONFLICT_FAMILIES = [
+  [['sitting','sitting_on_chair','sitting_on_floor','sitting_on_bed','sitting_on_desk','sitting_on_table','indian_style','wariza','seiza','butterfly_sitting','hugging_own_legs','sitting_backwards','chair','on_chair'],
+   ['standing','standing_on_one_leg','contrapposto','walking','running','jumping','dancing'],
+   ['lying','lying_on_back','lying_on_stomach','lying_on_side','on_side','on_back','on_stomach','sleeping'],
+   ['kneeling','squatting','crouching','on_one_knee','kneeling_on_one_knee']],
+  [['indoors','indoor'],['outdoors','outdoor']],
+  [['day','daytime','morning'],['night','nighttime','evening','sunset','twilight']],
+  [['white_background'],['black_background'],['transparent_background'],['simple_background'],['gradient_background']],
+  [['short_hair','very_short_hair'],['medium_hair'],['long_hair','very_long_hair','absurdly_long_hair']],
+  [['flat_chest','small_breasts'],['medium_breasts'],['large_breasts'],['huge_breasts','gigantic_breasts']],
+  [['1girl'],['2girls'],['multiple_girls'],['1boy'],['2boys'],['multiple_boys'],['solo'],['no_humans']],
+  [['open_mouth'],['closed_mouth']],
+  [['closed_eyes'],['half-closed_eyes'],['wide_eyes','crazy_eyes']],
+  [['nude','completely_nude','naked'],['fully_clothed']],
+  [['smile','smiling','grin','laughing'],['expressionless','empty_eyes'],['crying','tears'],['angry','frown']],
+  [['looking_at_viewer'],['looking_away','looking_to_the_side','looking_down','looking_up','looking_back']],
+  [['from_above'],['from_below'],['from_side'],['from_behind'],['straight-on']],
+  [['upper_body'],['full_body'],['cowboy_shot'],['close-up','portrait'],['wide_shot']],
+  [['monochrome','greyscale'],['colorful']],
+  [['sketch'],['lineart','thick_lineart'],['no_lineart']],
+];
+const HAIR_COLORS=['black_hair','brown_hair','blonde_hair','red_hair','pink_hair','blue_hair','green_hair','purple_hair','white_hair','grey_hair','silver_hair','orange_hair','aqua_hair','multicolored_hair','two-tone_hair'];
+const EYE_COLORS=['blue_eyes','red_eyes','green_eyes','brown_eyes','purple_eyes','pink_eyes','aqua_eyes','orange_eyes','yellow_eyes','grey_eyes','black_eyes','white_eyes','heterochromia'];
+function conflictRemovals(addTags){
+  const out=new Set();
+  addTags.forEach(n=>{
+    CONFLICT_FAMILIES.forEach(fam=>{
+      const idx=fam.findIndex(set=>set.includes(n));
+      if(idx>=0) fam.forEach((set,i)=>{ if(i!==idx) set.forEach(x=>out.add(x)); });
+    });
+    if(HAIR_COLORS.includes(n)) HAIR_COLORS.forEach(x=>{ if(x!==n) out.add(x); });
+    if(EYE_COLORS.includes(n)) EYE_COLORS.forEach(x=>{ if(x!==n) out.add(x); });
+  });
+  addTags.forEach(n=>out.delete(n));
+  return out;
+}
 function applyTransformSilent(group, addTags){
   if(!lastState.lastChanged) lastState.lastChanged = new Set();
   if(!lastState.lastRemoved) lastState.lastRemoved = new Set();
@@ -8149,6 +8195,15 @@ function applyTransformSilent(group, addTags){
   lastState.effTags = [...added, ...lastState.tags.filter(t=>!removed.has(t.name))];
 }
 const appliedSuggest = new Map();
+function restoreRemoved(rec){
+  if(!Array.isArray(rec)) return;
+  const stillRemoved = new Set([...appliedSuggest.values()].flatMap(v=>Array.isArray(v)?v:[]));
+  rec.forEach(n=>{
+    if(stillRemoved.has(n)) return;
+    lastState.removed.delete(n);
+    if(lastState.lastRemoved) lastState.lastRemoved.delete(n);
+  });
+}
 const openSuggestGroups = new Set();
 function keepScroll(fn){
   const y = window.scrollY;
@@ -8184,12 +8239,14 @@ function renderLineart(){
       b.textContent = label;
       b.onclick = ()=>keepScroll(()=>{
         if(appliedSuggest.has(key)){
-          appliedSuggest.delete(key);
+          const rec = appliedSuggest.get(key); appliedSuggest.delete(key);
           addTags.forEach(n=>{ if(lastState.added.includes(n)) lastState.added = lastState.added.filter(x=>x!==n); if(lastState.lastChanged) lastState.lastChanged.delete(n); });
+          restoreRemoved(rec);
           renderOutput();
         } else {
-          appliedSuggest.set(key, true);
+          const before = new Set(lastState.removed);
           applyTransformSilent({title:'線画', removeCats:['style']}, addTags);
+          appliedSuggest.set(key, [...lastState.removed].filter(n=>!before.has(n)));
           renderOutput();
         }
         b.classList.toggle('on');
@@ -8251,15 +8308,17 @@ function renderSuggest(){
       b.textContent = label;
       b.onclick = ()=>keepScroll(()=>{
         if(appliedSuggest.has(key)){
-          appliedSuggest.delete(key);
+          const rec = appliedSuggest.get(key); appliedSuggest.delete(key);
           addTags.forEach(n=>{
             if(lastState.added.includes(n)) lastState.added = lastState.added.filter(x=>x!==n);
             if(lastState.lastChanged) lastState.lastChanged.delete(n);
           });
+          restoreRemoved(rec);
           renderOutput();
         } else {
-          appliedSuggest.set(key, true);
+          const before = new Set(lastState.removed);
           applyTransformSilent(g, addTags);
+          appliedSuggest.set(key, [...lastState.removed].filter(n=>!before.has(n)));
           renderOutput();
         }
         b.classList.toggle('on');
