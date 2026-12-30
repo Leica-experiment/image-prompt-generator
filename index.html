@@ -211,6 +211,10 @@
     <summary>読み取り詳細（画像ごとのタグ）</summary>
     <div id="detailBody"></div>
   </details>
+  <div style="margin:14px 0;">
+    <button id="vitBtn" class="copy" style="padding:12px 18px;">任意モード（試験中）: 高精度モデルで再生成</button>
+    <p class="note">WD ViT Tagger v3。初回のみ約380MBダウンロードします。重いのでWi-Fi推奨。落ちる場合は通常生成を使ってください。</p>
+  </div>
 
   <ul class="note">
     <li>画像は外部に送信されず、この端末のブラウザ内だけで処理されます。</li>
@@ -286,7 +290,7 @@ document.querySelectorAll('.copy').forEach(btn=>{
 });
 
 /* ---------- モデル読み込み ---------- */
-let session = null, tagRows = null, ort = null;
+let session = null, sessionMode = 'convnext', modelMode = 'convnext', tagRows = null, ort = null;
 
 async function loadTags(){
   if(tagRows) return tagRows;
@@ -300,17 +304,19 @@ async function loadTags(){
 }
 
 async function fetchModelBytes(){
-  const MODEL_URL = 'https://huggingface.co/olduvai-jp/wd-convnext-tagger-v3-int8-storage/resolve/main/model.onnx';
-  const MODEL_BYTES = 100071165;
+  const MODEL_URL = modelMode==='vit'
+    ? 'https://huggingface.co/SmilingWolf/wd-vit-tagger-v3/resolve/main/model.onnx'
+    : 'https://huggingface.co/olduvai-jp/wd-convnext-tagger-v3-int8-storage/resolve/main/model.onnx';
+  const MODEL_BYTES = modelMode==='vit' ? 378000000 : 100071165;
   const cacheName = 'prompt-tool-model-v2';
-  const cacheKey = location.origin + location.pathname + 'model/wd-convnext-tagger-v3-int8';
+  const cacheKey = location.origin + location.pathname + 'model/' + modelMode;
   let cache = null;
   try{ cache = await caches.open(cacheName); }catch(e){}
   if(cache){
     const hit = await cache.match(cacheKey);
     if(hit){ setStatus('キャッシュ済みモデルを読み込んでいます…'); return new Uint8Array(await hit.arrayBuffer()); }
   }
-  setStatus('初回モデルをダウンロードしています（約100MB）…');
+  setStatus('初回モデルをダウンロードしています（約' + (modelMode==='vit'?'380':'100') + 'MB）…');
   const res = await fetch(MODEL_URL);
   if(!res.ok) throw new Error('モデル取得に失敗しました（HTTP ' + res.status + '）');
   const reader = res.body.getReader();
@@ -333,7 +339,7 @@ async function fetchModelBytes(){
 }
 
 async function loadSession(){
-  if(session) return session;
+  if(session && sessionMode===modelMode) return session;
   setStatus('解析エンジンを準備しています…');
   const cdns = [
     'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/',
@@ -358,6 +364,7 @@ async function loadSession(){
   }catch(e){
     session = await ort.InferenceSession.create(modelBytes, { executionProviders: ['wasm'] });
   }
+  sessionMode = modelMode;
   return session;
 }
 
@@ -15992,6 +15999,7 @@ async function generate(mode){
   if(!images.length){ setStatus('先に画像を添付してください。'); return; }
   busy = true;
   $('btnTag').disabled = true; $('btnSentence').disabled = true;
+$('vitBtn').onclick=()=>{ modelMode = modelMode==='vit' ? 'convnext' : 'vit'; $('vitBtn').textContent = modelMode==='vit' ? '任意モード（試験中）: 高精度モデル使用中（押すと通常に戻る）' : '任意モード（試験中）: 高精度モデルで再生成'; generate('tag'); };
   $('outPrompt').hidden = true; $('outJp').hidden = true; $('outNegative').hidden = true; $('editBox').hidden = true; $('plansBox').hidden = true;
   setStatus(mode === 'tag' ? 'タグ形式で生成しています…' : '文章形式で生成しています…');
   try{
@@ -15999,14 +16007,14 @@ async function generate(mode){
     const results = [];
     for(let i=0;i<images.length;i++){
       const im = images[i];
-      if(im.cache && im.cache.threshold === threshold){
+      if(im.cache && im.cache.threshold === threshold && im.cache.mode === modelMode){
         results.push(im.cache.result);
         continue;
       }
       setStatus('画像を読み込んでいます…（' + (i+1) + '/' + images.length + '枚目）');
       setProgress(i / images.length);
       const result = await analyzeOne(im.bitmap, threshold);
-      im.cache = { threshold, result };
+      im.cache = { threshold, mode: modelMode, result };
       results.push(result);
     }
     setProgress(1);
