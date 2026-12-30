@@ -7362,9 +7362,8 @@ function buildNegative(tags, rating){
   const realistic = names.has('realistic') || names.has('photorealistic') || names.has('photo_(medium)');
   if(realistic) neg.push('anime','cartoon','illustration','cgi','3d render');
   else if(!names.has('3d')) neg.push('photorealistic','realistic','photo','3d render');
-  // 矛盾で実際に消えたタグだけネガティブへ（全代替候補は入れない）
-  if(typeof lastState!=='undefined' && lastState.lastRemoved){
-    lastState.lastRemoved.forEach(n=>{ if(!names.has(n)) neg.push(n.replace(/_/g,' ')); });
+  if(typeof conflictRemovals==='function'){
+    conflictRemovals([...names]).forEach(n=>neg.push(n.replace(/_/g,' ')));
   }
   return [...new Set(neg)].join(', ');
 }
@@ -8745,7 +8744,7 @@ function renderOutput(){
   const rm = [...((lastState.lastRemoved) || [])];
   $('removedView').innerHTML = rm.length ? '消した部分: <span style="color:#e06c5a;font-weight:700;text-decoration:line-through;">' + rm.map(n=>n.replace(/_/g,' ')).join(', ') + '</span>' : '';
   highlightInto($('promptView'), $('promptText').value, changedNames, blueNames);
-  highlightInto($('negativeView'), $('negativeText').value, [], rm);
+  highlightInto($('negativeView'), $('negativeText').value, [], [...conflictRemovals(effTags.map(t=>t.name)), ...rm]);
   $('outPrompt').hidden = false;
   $('outJp').hidden = false;
   $('editBox').hidden = false;
