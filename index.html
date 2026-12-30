@@ -8648,7 +8648,7 @@ function imageTone(){
     for(let i=0;i<d.length;i+=4){r+=d[i];g+=d[i+1];b+=d[i+2];n++;}
     r/=n;g/=n;b/=n;
     return {warm:r>b+12, cool:b>r+12, dark:(r+g+b)/3<90, bright:(r+g+b)/3>170,
-            aspect: im.bitmap.width+':'+im.bitmap.height,
+            aspect: (()=>{const w=im.bitmap.width,h=im.bitmap.height,g=(a,b)=>b?g(b,a%b):a,d=g(w,h);return (w/d)+':'+(h/d);})(),
             portrait: im.bitmap.height>im.bitmap.width};
   }catch(e){ return null; }
 }
@@ -8685,8 +8685,9 @@ function buildComposition(tags, rating, selected, lang){
   if(tone){ if(tone.warm)toneBits.push(L.warm); if(tone.cool)toneBits.push(L.cool);
             if(tone.dark)toneBits.push(L.dark); if(tone.bright)toneBits.push(L.bright); }
   const lines=[];
-  lines.push(L.theme+'：\n'+(themeBits.length?fmt(themeBits):L.none)+(jp?'。':'.'));
-  lines.push(L.subject+'：\n'+([charName, fmt(subjectTags), fmt(comp.slice(0,3))].filter(Boolean).join(jp?'。':'. ')||L.none)+(jp?'。':'.'));
+  lines.push(L.theme+'：\n'+(themeBits.length?(jp?themeBits.map(jpTag).join('と'):themeBits.map(phrase).join(' and ')):L.none)+(jp?'。':'.'));
+  const subjHead = has('1girl')||has('solo') ? (jp?'20代の成人女性':'A woman in her twenties') : '';
+  lines.push(L.subject+'：\n'+([charName, subjHead, fmt(subjectTags), fmt(comp.slice(0,3))].filter(Boolean).join(jp?'。':'. ')||L.none)+(jp?'。':'.'));
   lines.push(L.face+'：\n'+(face.length?fmt(face):L.none)+(jp?'。':'.'));
   lines.push(L.outfit+'：\n'+(outfitPose.length?fmt(outfitPose):L.none)+(jp?'。':'.'));
   lines.push(L.scene+'：\n'+([fmt(sceneLight), toneBits.join(jp?'、':', ')].filter(Boolean).join(jp?'。':'. ')||L.none)+(jp?'。':'.'));
