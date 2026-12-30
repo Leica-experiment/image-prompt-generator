@@ -16814,22 +16814,23 @@ $('addTagBtn').addEventListener('click', ()=>{
 });
 
 
-/* 生成時パイプライン: 今のエンジン → Fuse.js(Web Worker) → 独自辞書で調整 → 出力 */
-let fuseWorker=null;
-function getFuseWorker(){
-  if(fuseWorker) return fuseWorker;
-  const src="importScripts('https://cdn.jsdelivr.net/npm/fuse.js@7.0.0/dist/fuse.min.js');"
-  +"onmessage=function(e){var names=e.data.names,dict=e.data.dict;var add={};"
-  +"var tagIndex=[];dict.forEach(function(d){d[1].forEach(function(t){tagIndex.push({tag:t,word:d[0],tags:d[1]});});});"
-  +"var fuse=new Fuse(tagIndex,{keys:['tag'],threshold:0.25,includeScore:true,ignoreLocation:true});"
-  +"names.forEach(function(n){"
-  +"dict.forEach(function(d){if(d[1].indexOf(n)>=0){d[1].forEach(function(t){if(names.indexOf(t)<0)add[t]=(add[t]||0)+2;});}});"
-  +"fuse.search(n).slice(0,3).forEach(function(x){if(x.score>0.01&&x.score<0.25&&names.indexOf(x.item.tag)<0)add[x.item.tag]=(add[x.item.tag]||0)+1;});"
-  +"});"
-  +"var out=Object.keys(add).sort(function(a,b){return add[b]-add[a];}).slice(0,30);"
-  +"postMessage({add:out});};";
-  try{ fuseWorker=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'}))); }catch(e){ fuseWorker=null; }
-  return fuseWorker;
+/* 生成時パイプライン: 今のエンジン → Web Workerで整形 → 独自辞書・整形ルール → 出力 */
+let pruneWorker=null;
+function getPruneWorker(){
+  if(pruneWorker) return pruneWorker;
+  const src="onmessage=function(e){var tags=e.data.tags.slice().sort(function(a,b){return (b.weight||0)-(a.weight||0);});"
+  +"var out=[],base={},inf=0;"
+  +"for(var i=0;i<tags.length;i++){var t=tags[i];if(out.length>=48)break;"
+  +"var sc=t.max!=null?t.max:(t.score||0);"
+  +"if(!t.inferred&&sc<0.22&&!t.character)continue;"
+  +"if(t.inferred){if(inf>=5)continue;inf++;}"
+  +"var m=t.name.match(/^(?:red|blue|green|white|black|grey|gray|pink|purple|yellow|orange|brown|aqua)_(.+)$/);"
+  +"if(m){base[m[1]]=(base[m[1]]||0)+1;if(base[m[1]]>1)continue;}"
+  +"if(t.name.slice(-11)==='_background'){base._bg=(base._bg||0)+1;if(base._bg>2)continue;}"
+  +"out.push(t);}"
+  +"postMessage({tags:out});};";
+  try{ pruneWorker=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'}))); }catch(e){ pruneWorker=null; }
+  return pruneWorker;
 }
 
 function pruneTags(tags){
@@ -16858,19 +16859,14 @@ function pruneTags(tags){
   }
   return out;
 }
-function adjustWithFuse(tags){
+function adjustInWorker(tags){
   return new Promise(resolve=>{
-    const worker=getFuseWorker();
-    if(!worker){ resolve(tags); return; }
-    const names=tags.map(t=>t.name);
-    const timer=setTimeout(()=>resolve(tags),4000);
-    worker.onmessage=e=>{
-      clearTimeout(timer);
-      const add=(e.data.add||[]).filter(n=>!names.includes(n));
-      resolve(tags);
-    };
-    worker.onerror=()=>{ clearTimeout(timer); resolve(tags); };
-    worker.postMessage({names,dict:JP_TERMS});
+    const worker=getPruneWorker();
+    if(!worker){ resolve(pruneTags(tags)); return; }
+    const timer=setTimeout(()=>resolve(pruneTags(tags)),4000);
+    worker.onmessage=e=>{ clearTimeout(timer); resolve(pruneTags(e.data.tags||tags)); };
+    worker.onerror=()=>{ clearTimeout(timer); resolve(pruneTags(tags)); };
+    worker.postMessage({tags});
   });
 }
 async function generate(mode){
@@ -16899,8 +16895,8 @@ async function generate(mode){
     let {tags, rating} = mergeResults(results);
     const guarded = guardMinor(tags, rating);
     tags = guarded.tags; rating = guarded.rating;
-    setStatus('Fuse.jsと独自辞書でタグを調整しています…');
-    tags = pruneTags(await adjustWithFuse(tags));
+    setStatus('タグを整形しています…');
+    tags = await adjustInWorker(tags);
 
     // どの作品とも決めつけず、画像に最も近いキャラを全体から定める
     const candidates = [...mergeCandidates(results), ...matchProfiles(tags)]
