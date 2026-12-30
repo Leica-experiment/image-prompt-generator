@@ -15566,6 +15566,33 @@ function getFuseWorker(){
   try{ fuseWorker=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'}))); }catch(e){ fuseWorker=null; }
   return fuseWorker;
 }
+
+function pruneTags(tags){
+  const sorted=[...tags].sort((a,b)=>(b.weight||0)-(a.weight||0));
+  const out=[]; const catCount={}; const baseCount={};
+  const caps={scene:8,style:5,outfit:12,feature:8,other:6,pose:6,expression:6,composition:6,lighting:6,accessory:8,hair:8,eyes:4,body:6};
+  let inferred=0;
+  for(const t of sorted){
+    if(out.length>=48) break;
+    const score=t.max!=null?t.max:(t.score||0);
+    if(!t.inferred && score<0.22 && !t.character) continue;
+    if(t.inferred){ if(inferred>=5) continue; inferred++; }
+    // 色違い・背景違いの乱立を止める（例: 緑/赤/白のパーカー、背景色の羅列）
+    const m=t.name.match(/^(?:red|blue|green|white|black|grey|gray|pink|purple|yellow|orange|brown|aqua)_(.+)$/);
+    if(m){ const b=m[1]; baseCount[b]=(baseCount[b]||0)+1; if(baseCount[b]>1) continue; }
+    if(t.name.endsWith('_background')){ baseCount._bg=(baseCount._bg||0)+1; if(baseCount._bg>2) continue; }
+    // 矛盾ファミリーは最上位だけ残す
+    if(typeof conflictRemovals==='function' && out.length){
+      const conf=conflictRemovals(out.map(x=>x.name));
+      if(conf.has(t.name)) continue;
+    }
+    const cat=(typeof categorize==='function')?categorize(t.name):'other';
+    catCount[cat]=(catCount[cat]||0)+1;
+    if(catCount[cat]>(caps[cat]||8)) continue;
+    out.push(t);
+  }
+  return out;
+}
 function adjustWithFuse(tags){
   return new Promise(resolve=>{
     const worker=getFuseWorker();
@@ -15575,8 +15602,7 @@ function adjustWithFuse(tags){
     worker.onmessage=e=>{
       clearTimeout(timer);
       const add=(e.data.add||[]).filter(n=>!names.includes(n));
-      const extra=add.map(n=>({name:n,score:0.5,weight:1.2,character:false,general:true}));
-      resolve([...tags,...extra]);
+      resolve(tags);
     };
     worker.onerror=()=>{ clearTimeout(timer); resolve(tags); };
     worker.postMessage({names,dict:JP_TERMS});
@@ -15609,7 +15635,7 @@ async function generate(mode){
     const guarded = guardMinor(tags, rating);
     tags = guarded.tags; rating = guarded.rating;
     setStatus('Fuse.jsと独自辞書でタグを調整しています…');
-    tags = await adjustWithFuse(tags);
+    tags = pruneTags(await adjustWithFuse(tags));
 
     // どの作品とも決めつけず、画像に最も近いキャラを全体から定める
     const candidates = [...mergeCandidates(results), ...matchProfiles(tags)]
