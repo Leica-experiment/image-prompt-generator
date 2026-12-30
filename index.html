@@ -382,6 +382,51 @@ const BOOST_TAGS = new Set([
 'sex','penis','pussy','nipples','nude','completely_nude','topless','bottomless','oral','vaginal','anal','fellatio','cunnilingus','paizuri','masturbation','cum','ejaculation','semen','pussy_juice','erection','testicles','anus','clitoris','labia','bondage','bdsm','tentacles','after_sex','sex_toy','dildo','vibrator','condom','saliva','sweat','wet','wet_clothes','see-through','transparent','torn_clothes','underwear','bra','panties','lingerie','bikini','swimsuit','cleavage','navel','midriff','bare_shoulders','off_shoulder','thighs','ass','groin','armpits','feet','tongue_out','drooling','blush','ahegao','heart-shaped_pupils','censored','uncensored','mosaic_censoring','bar_censor','pubic_hair','cameltoe','bulge','garter_straps','thigh_strap','fishnets','latex','leather','collar','leash','handcuffs','blindfold','gag','rope','shibari','whip','spanking','impregnation','pregnant','lactation','breast_milk','urine','pee','vomit','blood','guro','intestines','amputee','wound','injury','corpse','death','torture','organs','decapitation','severed_head','severed_limb','exposed_brain','skull','skeleton','zombie','disembowelment','gore','blood_on_face','blood_on_hands','blood_splatter','bloody','scar','bruise','broken_bone','burn','stabbing','gunshot_wound','cigarette','holding_cigarette','cigarette_pack','smoking','smoking_pipe','holding_smoking_pipe','alcohol','beer','beer_mug','beer_can','beer_bottle','wine','wine_glass','wine_bottle','red_wine','sake','sake_bottle','drunk','syringe','holding_syringe','pill','drugs','drugged','needle','holding_needle','whiskey','champagne','champagne_flute','cocktail','cocktail_glass','holding_bottle','bottle','gun','handgun','rifle','weapon','knife','sword','blood_on_weapon'
 ]);
 
+/* 飲み物・食べ物は低スコアでも拾う */
+const FOOD_DRINK_TAGS = new Set(['drink','drinking','cup','drinking_glass','glass','mug','teacup','coffee_mug','disposable_cup','bottle','water_bottle','can','drink_can','drinking_straw','ice','water','coffee','tea','milk','juice','soda','cola','bubble_tea','beer','wine','sake','cocktail','champagne','whiskey','alcohol','food','cake','cake_slice','bread','burger','pizza','sushi','sandwich','cookie','chocolate','candy','ice_cream','parfait','pudding','doughnut','pancake','fruit','apple','banana','strawberry','lemon','orange_(fruit)','grapes','watermelon','peach','cherry','egg','meat','noodles','rice','onigiri','soup','salad','cheese','french_fries','popcorn','bento','holding_cup','holding_bottle','holding_can','holding_food','holding_drink','eating','fork','spoon','chopsticks','plate','bowl']);
+/* 楽器・音楽小物は低スコアでも拾う（2026-12-30 楽器分野調査。tags.csv実在分のみ） */
+const INSTRUMENT_TAGS = new Set(['instrument','guitar','electric_guitar','acoustic_guitar','bass_guitar','guitar_case','violin','holding_violin','bow_(music)','cello','harp','lute_(instrument)','piano','grand_piano','piano_keys','keyboard_(instrument)','drum','drum_set','drumsticks','holding_drumsticks','flute','trumpet','microphone','holding_microphone','microphone_stand','holding_microphone_stand','throat_microphone','instrument_case','sheet_music','staff_(music)','bass_clef','musical_note','spoken_musical_note','musical_note_hair_ornament','musical_note_print','amplifier','speaker','music','listening_to_music','playing_instrument','holding_instrument','singing']);
+/* 組み合わせから飲み物・食べ物を推定する（例: water+ice+cup → drink） */
+const INFER_RULES = [
+  [['water','ice'], ['drink']],
+  [['ice','cup'], ['drink']],
+  [['ice','drinking_glass'], ['drink']],
+  [['ice','glass'], ['drink']],
+  [['water','cup'], ['drink']],
+  [['water','drinking_glass'], ['drink']],
+  [['coffee','cup'], ['drink']],
+  [['tea','teacup'], ['drink']],
+  [['juice','drinking_straw'], ['drink']],
+  [['soda','can'], ['drink']],
+  [['cola','can'], ['drink']],
+  [['milk','glass'], ['drink']],
+  [['beer','beer_mug'], ['drink','alcohol']],
+  [['wine','wine_glass'], ['drink','alcohol']],
+  [['cake','plate'], ['food']],
+  [['bread','plate'], ['food']],
+  [['fruit','plate'], ['food']],
+  [['holding_cup'], ['drink']],
+  [['holding_drink'], ['drink']],
+  [['drinking_straw'], ['drink']],
+  [['disposable_cup'], ['drink']],
+  [['bubble_tea'], ['drink']],
+  [['holding_food'], ['food']],
+  [['eating'], ['food']],
+  [['violin','bow_(music)'], ['playing_instrument','music']],
+  [['holding_violin','bow_(music)'], ['playing_instrument']],
+  [['drum','drumsticks'], ['playing_instrument','music']],
+  [['drum_set','holding_drumsticks'], ['playing_instrument','music']],
+  [['piano','piano_keys'], ['playing_instrument','music']],
+  [['grand_piano','sheet_music'], ['music']],
+  [['guitar','amplifier'], ['music']],
+  [['electric_guitar','amplifier'], ['music']],
+  [['microphone','singing'], ['music']],
+  [['holding_microphone','singing'], ['music']],
+  [['sheet_music','instrument'], ['music']],
+  [['flute','sheet_music'], ['playing_instrument','music']],
+  [['trumpet','sheet_music'], ['playing_instrument','music']],
+];
+
 async function analyzeOne(bitmap, threshold){
   const sess = await loadSession();
   const tags = await loadTags();
@@ -394,7 +439,7 @@ async function analyzeOne(bitmap, threshold){
     const s = scores[i], t = tags[i];
     if(t.category === 9) rating.push({name:t.name, score:s});
     else if(t.category === 4){ characterAll.push({name:t.name, score:s}); if(s >= 0.75) character.push({name:t.name, score:s}); }
-    else if(s >= threshold || (BOOST_TAGS.has(t.name) && s >= Math.min(threshold, 0.15))) general.push({name:t.name, score:s});
+    else if(s >= threshold || (BOOST_TAGS.has(t.name) && s >= Math.min(threshold, 0.15)) || (FOOD_DRINK_TAGS.has(t.name) && s >= 0.03) || (INSTRUMENT_TAGS.has(t.name) && s >= 0.05)) general.push({name:t.name, score:s});
   }
   rating.sort((a,b)=>b.score-a.score);
   character.sort((a,b)=>b.score-a.score);
@@ -425,6 +470,17 @@ function mergeResults(results){
   });
   const merged = [...map.values()].map(t=>({...t, avg:t.sum/t.count,
     weight: t.count*2 + t.max + (t.character?1.5:0)}));
+  const present = new Set(merged.map(t=>t.name));
+  INFER_RULES.forEach(([need, add])=>{
+    if(need.every(n=>present.has(n))){
+      add.forEach(n=>{
+        if(!present.has(n)){
+          merged.push({name:n, count:1, max:0.5, sum:0.5, avg:0.5, character:false, weight:2.5, inferred:true});
+          present.add(n);
+        }
+      });
+    }
+  });
   merged.sort((a,b)=> b.weight - a.weight);
   // rating: 最も強い（explicit寄り）ものを採用
   const order = {general:0, sensitive:1, questionable:2, explicit:3};
@@ -479,6 +535,15 @@ const PHRASE = {
   'bondage':'bondage','bdsm':'BDSM elements','tentacles':'tentacles','sweat':'sweating','saliva':'saliva',
   'realistic':'realistic','photorealistic':'photorealistic','3d':'3D rendered','watercolor_\(medium\)':'watercolor',
   'monochrome':'monochrome','greyscale':'greyscale','dark':'a dark atmosphere','horror_\(theme\)':'a horror theme',
+  'instrument':'a musical instrument','playing_instrument':'playing a musical instrument','holding_instrument':'holding a musical instrument',
+  'guitar':'a guitar','electric_guitar':'an electric guitar','acoustic_guitar':'an acoustic guitar','bass_guitar':'a bass guitar','guitar_case':'a guitar case',
+  'violin':'a violin','holding_violin':'holding a violin','bow_(music)':'a violin bow','cello':'a cello','harp':'a harp','lute_(instrument)':'a lute',
+  'piano':'a piano','grand_piano':'a grand piano','piano_keys':'piano keys','keyboard_(instrument)':'an electronic keyboard',
+  'drum':'a drum','drum_set':'a drum set','drumsticks':'drumsticks','holding_drumsticks':'holding drumsticks','flute':'a flute','trumpet':'a trumpet',
+  'microphone':'a microphone','holding_microphone':'holding a microphone','microphone_stand':'a microphone stand','holding_microphone_stand':'holding a microphone stand','throat_microphone':'a throat microphone','singing':'singing',
+  'instrument_case':'an instrument case','sheet_music':'sheet music','staff_(music)':'a musical staff','bass_clef':'a bass clef',
+  'musical_note':'musical notes','spoken_musical_note':'a musical note speech bubble','musical_note_hair_ornament':'a musical-note hair ornament','musical_note_print':'a musical-note print',
+  'amplifier':'a guitar amplifier','speaker':'a speaker','music':'music','listening_to_music':'listening to music',
 };
 function phrase(name){
   if(PHRASE[name]) return PHRASE[name];
@@ -510,6 +575,7 @@ function categorize(name){
   if(['large_breasts','medium_breasts','small_breasts','flat_chest','huge_breasts','gigantic_breasts','breasts','navel','midriff','bare_shoulders','off_shoulder','thighs','ass','hips','wide_hips','narrow_waist','muscular','abs','collarbone','armpits','feet','barefoot','legs','long_legs','stomach','back','bare_back','cleavage','sideboob','underboob','between_breasts','breast_focus','ass_focus','thigh_focus','feet_focus'].includes(name)) return 'body';
   if(/(dress|skirt|shirt|uniform|swimsuit|bikini|kimono|yukata|hoodie|sweater|jacket|coat|pants|shorts|jeans|leggings|pantyhose|thighhighs|socks|stockings|shoes|boots|sneakers|sandals|heels|lingerie|underwear|panties|bra|camisole|tank_top|crop_top|turtleneck|suit|armor|robe|cloak|cape|apron|leotard|bodysuit|onesie|pajamas|nightgown|gown|tuxedo|vest|cardigan|blazer|blouse|tunic|overalls|jumpsuit|romper|sarong|loincloth|fundoshi|hakama|haori|miko|nun|maid|nurse|police|military|school_swimsuit|competition_swimsuit|maid_outfit|bunny_suit|playboy_bunny|china_dress|qipao|hanfu|dirndl|lolita_fashion|gothic_lolita|jirai_kei|school_uniform|serafuku|sailor_collar|gym_uniform|buruma|track_suit|cheerleader|idol|magical_girl|witch_hat|pointy_hat|sleeves|footwear|strap|legwear|armwear|neckwear|headwear|eyewear|swimwear|sleepwear|sportswear|formal|casual)/.test(name)) return 'outfit';
   if(/(ribbon|bow|hat|cap|glasses|sunglasses|earrings|necklace|choker|collar|headphones|gloves|bracelet|ring|watch|bag|backpack|umbrella|sword|katana|gun|weapon|staff|wand|shield|book|phone|microphone|guitar|violin|piano|flower|hair_ornament|hairpin|hairclip|headband|tiara|crown|mask|scarf|tie|necktie|bowtie|belt|chain|piercing|ear_piercing|navel_piercing|tongue_piercing|lip_piercing|nose_piercing|eyebrow_piercing|hair_bow|hair_ribbon|hair_flower|hair_bobbles|hair_tubes|hair_rings|hair_bun|hair_buns|hair_stick|hair_beads|hair_bell|hair_bells)/.test(name)) return 'accessory';
+  if(INSTRUMENT_TAGS.has(name)) return 'accessory';
   if(CAT.scene.has(name) || name.endsWith('_background') || name.includes('_sky') || name.startsWith('in_') || name.startsWith('at_')) return 'scene';
   return 'other';
 }
@@ -2011,6 +2077,24 @@ const JP_TERMS = [
 ['バイオリン',['violin']],
 ['トランペット',['trumpet']],
 ['フルート',['flute']],
+['チェロ',['cello']],
+['ハープ',['harp']],
+['グランドピアノ',['grand_piano']],
+['ドラムセット',['drum_set']],
+['ドラムスティックを持つ',['holding_drumsticks']],
+['ドラムスティック',['drumsticks']],
+['バイオリンを持つ',['holding_violin']],
+['バイオリンの弓',['bow_(music)']],
+['リュート',['lute_(instrument)']],
+['楽譜',['sheet_music']],
+['五線譜',['staff_(music)']],
+['ヘ音記号',['bass_clef']],
+['ピアノの鍵盤',['piano_keys']],
+['マイクスタンドを持つ',['holding_microphone_stand']],
+['マイクスタンド',['microphone_stand']],
+['喉マイク',['throat_microphone']],
+['音楽を聴く',['listening_to_music']],
+['音楽',['music']],
 ['マイク',['microphone']],
 ['ヘッドホン',['headphones']],
 ['イヤホン',['earphones','earbuds']],
