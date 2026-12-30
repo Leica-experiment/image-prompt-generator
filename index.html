@@ -7920,6 +7920,40 @@ $('addTagBtn').addEventListener('click', ()=>{
   renderOutput();
 });
 
+
+/* 生成時パイプライン: 今のエンジン → Fuse.js(Web Worker) → 独自辞書で調整 → 出力 */
+let fuseWorker=null;
+function getFuseWorker(){
+  if(fuseWorker) return fuseWorker;
+  const src="importScripts('https://cdn.jsdelivr.net/npm/fuse.js@7.0.0/dist/fuse.min.js');"
+  +"onmessage=function(e){var names=e.data.names,dict=e.data.dict;var add={};"
+  +"var tagIndex=[];dict.forEach(function(d){d[1].forEach(function(t){tagIndex.push({tag:t,word:d[0],tags:d[1]});});});"
+  +"var fuse=new Fuse(tagIndex,{keys:['tag'],threshold:0.25,includeScore:true,ignoreLocation:true});"
+  +"names.forEach(function(n){"
+  +"dict.forEach(function(d){if(d[1].indexOf(n)>=0){d[1].forEach(function(t){if(names.indexOf(t)<0)add[t]=(add[t]||0)+2;});}});"
+  +"fuse.search(n).slice(0,3).forEach(function(x){if(x.score>0.01&&x.score<0.25&&names.indexOf(x.item.tag)<0)add[x.item.tag]=(add[x.item.tag]||0)+1;});"
+  +"});"
+  +"var out=Object.keys(add).sort(function(a,b){return add[b]-add[a];}).slice(0,30);"
+  +"postMessage({add:out});};";
+  try{ fuseWorker=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'}))); }catch(e){ fuseWorker=null; }
+  return fuseWorker;
+}
+function adjustWithFuse(tags){
+  return new Promise(resolve=>{
+    const worker=getFuseWorker();
+    if(!worker){ resolve(tags); return; }
+    const names=tags.map(t=>t.name);
+    const timer=setTimeout(()=>resolve(tags),4000);
+    worker.onmessage=e=>{
+      clearTimeout(timer);
+      const add=(e.data.add||[]).filter(n=>!names.includes(n));
+      const extra=add.map(n=>({name:n,score:0.5,weight:1.2,character:false,general:true}));
+      resolve([...tags,...extra]);
+    };
+    worker.onerror=()=>{ clearTimeout(timer); resolve(tags); };
+    worker.postMessage({names,dict:JP_TERMS});
+  });
+}
 async function generate(mode){
   if(busy) return;
   if(!images.length){ setStatus('先に画像を添付してください。'); return; }
@@ -7946,6 +7980,8 @@ async function generate(mode){
     let {tags, rating} = mergeResults(results);
     const guarded = guardMinor(tags, rating);
     tags = guarded.tags; rating = guarded.rating;
+    setStatus('Fuse.jsと独自辞書でタグを調整しています…');
+    tags = await adjustWithFuse(tags);
 
     // どの作品とも決めつけず、画像に最も近いキャラを全体から定める
     const candidates = [...mergeCandidates(results), ...matchProfiles(tags)]
