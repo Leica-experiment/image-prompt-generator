@@ -3343,26 +3343,27 @@ function buildJpSentence(tags, rating, selected){
 }
 function highlightInto(el, text, changedNames, blueNames){
   if(!el) return;
-  const changed = new Set((changedNames||[]).map(n=>n.replace(/_/g,' ')));
-  const blue = new Set((blueNames||[]).map(n=>n.replace(/_/g,' ')));
+  const expand = arr => (arr||[]).flatMap(n=>{ const m=PROFILES.find(v=>v.tag===n); return [n.replace(/_/g,' '), jpTag(n), m?profileLabel(m):n]; });
+  const changed = new Set(expand(changedNames));
+  const blue = new Set(expand(blueNames));
   const esc = t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;');
   // タグ形式（カンマ区切り）はタグ単位、文章形式は変更タグの語句を赤字に
-  if(text.includes(', ') && !text.includes('. ')){
+  if((text.includes(', ') || text.includes('、')) && !text.includes('. ') && !text.includes('。')){
     el.innerHTML = text.split('\n').map(line=>
-      line.split(', ').map(part=>{
+      line.split(/, |、/).map(part=>{
         const key = part.trim().toLowerCase();
         return changed.has(key) ? '<span class="chg">'+esc(part)+'</span>' : (blue.has(key) ? '<span class="chgB">'+esc(part)+'</span>' : esc(part));
-      }).join(', ')
+      }).join(text.includes('、') ? '、' : ', ')
     ).join('\n');
   } else {
     let html = esc(text);
     [...changed].sort((a,b)=>b.length-a.length).forEach(w=>{
-      if(w.length<3) return;
+      if(w.length<2) return;
       const re = new RegExp('('+w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')','gi');
       html = html.replace(re, '<span class="chg">$1</span>');
     });
     [...blue].sort((a,b)=>b.length-a.length).forEach(w=>{
-      if(w.length<3 || changed.has(w)) return;
+      if(w.length<2 || changed.has(w)) return;
       const re = new RegExp('('+w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')','gi');
       html = html.replace(re, '<span class="chgB">$1</span>');
     });
@@ -8278,7 +8279,7 @@ function renderEditChips(){
   (lastState.effTags || []).filter(t=>!t.character).slice(0,60).forEach(t=>{
     const b = document.createElement('button');
     b.className = 'chip';
-    b.textContent = t.name + ' ×';
+    b.textContent = (tagLang==='jp' ? jpTag(t.name) : t.name) + ' ×';
     b.title = '押すと消えます';
     b.onclick = ()=>{
       if(lastState.added.includes(t.name)) lastState.added = lastState.added.filter(n=>n!==t.name);
@@ -8292,7 +8293,7 @@ function renderEditChips(){
     const b = document.createElement('button');
     b.className = 'chip';
     b.style.opacity = '.55';
-    b.textContent = '戻す: ' + n;
+    b.textContent = '戻す: ' + (tagLang==='jp' ? jpTag(n) : n);
     b.onclick = ()=>{ lastState.removed.delete(n); renderOutput(); };
     rchips.append(b);
   });
