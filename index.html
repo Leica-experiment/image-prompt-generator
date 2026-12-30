@@ -181,6 +181,11 @@
     </div>
     <div id="suggestGroups"></div>
       </details>
+  <details class="fold" id="lineartBox" hidden>
+    <summary>線画・画風の追加（LoRA風）</summary>
+    <p>通常の出力には入っていません。候補を押すと追加としてプロンプトに反映され、もう一度押すと外れます。</p>
+    <div id="lineartGroups"></div>
+  </details>
   <details class="fold" id="editBox" hidden>
     <summary>タグを編集（消す → 拾う → 足す）</summary>
     <p>不要なタグは押すと消えます。足したい要素は下の欄に入力すると候補が出ます（キャラ名を入れると特徴タグも足せます）。編集は全ての出力に反映されます。</p>
@@ -2259,7 +2264,9 @@ function renderOutput(){
   $('outJp').hidden = false;
   $('editBox').hidden = false;
   $('suggestBox').hidden = false;
+  $('lineartBox').hidden = false;
   renderSuggest();
+  renderLineart();
   $('plansBox').hidden = false;
   $('outNegative').hidden = false;
 }
@@ -5976,6 +5983,47 @@ function keepScroll(fn){
   const y = window.scrollY;
   fn();
   requestAnimationFrame(()=>window.scrollTo(0, y));
+}
+/* 線画・画風（LoRA風の追加候補。通常出力には出さず、タブで選んだ時だけ追加。2026-12-30調査） */
+const LINEART_GROUPS = [
+  {title:'線の太さ・有無', items:[['太い線',['thick_lineart','lineart']],['線画あり',['lineart']],['線画なし',['no_lineart']],['輪郭線',['outline']],['黒い輪郭線',['black_outline']],['白い輪郭線',['white_outline']],['色付き線画',['colored_lineart']]]},
+  {title:'下書き・スケッチ', items:[['スケッチ',['sketch']],['モノクロ',['monochrome']],['グレースケール',['greyscale']],['ハッチング',['hatching_(texture)']],['クロスハッチング',['crosshatching']],['トーン',['screentones']],['ハーフトーン',['halftone']]]},
+  {title:'塗り・画材', items:[['アニメ塗り',['anime_coloring']],['ベタ塗り',['flat_color']],['厚塗り',['painterly']],['水彩',['watercolor_(medium)']],['インク',['ink_(medium)']],['マーカー',['marker_(medium)']],['色鉛筆',['colored_pencil_(medium)']],['パステル',['pastel_(medium)']],['アナログ画材',['traditional_media']],['ミクストメディア',['mixed_media']],['インパスト',['impasto']]]},
+  {title:'仕上げ・媒体', items:[['漫画風',['comic']],['同人誌表紙風',['doujin_cover']],['ドット絵',['pixel_art']],['ちびキャラ',['chibi']],['リアル寄り',['realistic']],['写真風',['photorealistic']],['3D風',['3d']]]},
+];
+function renderLineart(){
+  const wrap = $('lineartGroups');
+  if(!wrap || !lastState) return;
+  wrap.innerHTML = '';
+  LINEART_GROUPS.forEach(g=>{
+    const det = document.createElement('details');
+    det.className = 'seriesFold';
+    const key0 = '線画:' + g.title;
+    if(openSuggestGroups.has(key0)) det.open = true;
+    det.addEventListener('toggle', ()=>{ if(det.open) openSuggestGroups.add(key0); else openSuggestGroups.delete(key0); });
+    const sum = document.createElement('summary'); sum.textContent = g.title; det.append(sum);
+    const chips = document.createElement('div'); chips.className = 'chips';
+    g.items.forEach(([label, addTags])=>{
+      const b = document.createElement('button');
+      const key = '線画:' + g.title + ':' + label;
+      b.className = 'chip' + (appliedSuggest.has(key) ? ' on' : '');
+      b.textContent = label;
+      b.onclick = ()=>keepScroll(()=>{
+        if(appliedSuggest.has(key)){
+          appliedSuggest.delete(key);
+          addTags.forEach(n=>{ if(lastState.added.includes(n)) lastState.added = lastState.added.filter(x=>x!==n); if(lastState.lastChanged) lastState.lastChanged.delete(n); });
+          renderOutput();
+        } else {
+          appliedSuggest.set(key, true);
+          applyTransformSilent({title:'線画', removeCats:['style']}, addTags);
+          renderOutput();
+        }
+        b.classList.toggle('on');
+      });
+      chips.append(b);
+    });
+    det.append(chips); wrap.append(det);
+  });
 }
 function renderSuggest(){
   const wrap = $('suggestGroups');
