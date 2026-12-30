@@ -508,7 +508,7 @@ const OBJECT_EXTRA_TAGS = new Set(['dynamite','nunchaku','tarot_card','go_(board
 /* タバコ・酒・ドラッグ系は小さい要素で低スコアになりやすいため低めの閾値で拾う（2026-12-30 タバコ・酒・ドラッグ分野調査。tags.csv実在分のみ） */
 const SUBSTANCE_TAGS = new Set(["cigarette", "holding_cigarette", "cigarette_pack", "cigar", "smoking", "smoking_pipe", "holding_smoking_pipe", "kiseru", "ashtray", "lighter", "smoke", "alcohol", "beer", "beer_mug", "beer_can", "beer_bottle", "wine", "red_wine", "wine_glass", "wine_bottle", "sake", "sake_bottle", "tokkuri", "choko_(cup)", "masu", "sakazuki", "champagne", "champagne_flute", "cocktail", "cocktail_glass", "whiskey", "bar_(place)", "bar_stool", "bartender", "drunk", "drinking", "holding_bottle", "glass_bottle", "flask", "spilling", "spill", "pouring", "drugs", "drugged", "pill", "syringe", "holding_syringe", "needle", "holding_needle", "between_fingers", "mouth_hold", "holding_cup", "drinking_glass", "drink_can", "foam",'bendy_straw','bubble_tea_challenge','crazy_straw','drinking_straw_in_mouth','jug_(bottle)','pouring_onto_self','print_mug','round-bottom_flask']);
 /* PixAI Tagger語彙のみのタバコ・酒・ドラッグ系（モデル出力では出ないが修正入力・候補・分類で使える） */
-const SUBSTANCE_EXTRA_TAGS = new Set(["cigarette_butt", "cigarette_kiss", "lighting_cigarette", "holding_cigar", "smoking_pipe_in_mouth", "holding_lighter", "matches", "no_smoking", "blowing_smoke", "colored_smoke", "champagne_bottle", "cocktail_shaker", "cocktail_umbrella", "holding_cocktail_shaker", "vodka", "liquor", "shot_glass", "izakaya", "tavern", "toasting_(gesture)", "holding_flask", "marijuana", "psychedelic", "aphrodisiac", "pill_bottle", "large_syringe", "injection", "alcohol_carton", "vomit", "vomiting", "dilated_pupils", "medicine", "bottle_to_cheek", "bottle_between_breasts",'blowing_bubble_gum','bottle_cap','burp','chocolate_syrup','coconut_cup','digital_thermometer','disposable_coffee_cup','drinking_pee','erlenmeyer_flask','heart_straw','holding_drinking_straw','holding_mushroom','in_bottle','incense','incense_burner','maple_syrup','mushroom_on_head','pouring_onto_another','school_nurse','steaming_cup','swallowing']);
+const SUBSTANCE_EXTRA_TAGS = new Set(["cigarette_butt", "cigarette_kiss", "lighting_cigarette", "holding_cigar", "smoking_pipe_in_mouth", "holding_lighter", "matches", "no_smoking", "blowing_smoke", "colored_smoke", "champagne_bottle", "cocktail_shaker", "cocktail_umbrella", "holding_cocktail_shaker", "vodka", "liquor", "shot_glass", "izakaya", "tavern", "toasting_(gesture)", "holding_flask", "marijuana", "psychedelic", "aphrodisiac", "pill_bottle", "large_syringe", "injection", "alcohol_carton", "vomit", "vomiting", "dilated_pupils", "medicine", "bottle_to_cheek", "bottle_between_breasts",'blowing_bubble_gum','bottle_cap','burp','chocolate_syrup','coconut_cup','digital_thermometer','disposable_coffee_cup','drinking_pee','erlenmeyer_flask','heart_straw','holding_drinking_straw','holding_mushroom','in_bottle','incense','incense_burner','maple_syrup','mushroom_on_head','pouring_onto_another','school_nurse','steaming_cup','swallowing','oktoberfest','poppy_(flower)']);
 /* 乗り物・スポーツ・職業（2026-12-30調査。Danbooru tag_group:sports/jobs・乗り物系由来、tags.csv実在分のみ閾値0.05。PixAIのみ分は分類・修正入力のみ） */
 const VEHICLE_SPORT_JOB_TAGS = new Set(['car','sports_car','police_car','truck','bus','train','bicycle','motorcycle','scooter','airplane','helicopter','boat','ship','rocket','tank','van','skateboard','roller_skates','ice_skates','surfboard','drone','wheelchair','shopping_cart','crane_(machine)','vehicle_focus','car_interior','train_interior','driving','riding_bicycle','motorcycle_helmet','space_helmet','combat_helmet','steering_wheel','tire','wheel','traffic_light','road','railroad_tracks','railroad_crossing','cockpit','anchor','propeller','jet','fighter_jet','spacecraft','mecha','robot','soccer','baseball','volleyball','wrestling','archery','swimming','diving','surfing','running','weightlifting','gymnastics','ballet','climbing','fishing','track_and_field','stretching','exercise_ball','dumbbell','soccer_ball','baseball_bat','tennis_racket','tennis_ball','golf_club','boxing_gloves','trophy','medal','quiver','fishing_rod','stadium','wrestling_ring','gym','locker_room','soccer_uniform','baseball_uniform','basketball_uniform','tennis_uniform','volleyball_uniform','gym_uniform','leotard','competition_swimsuit','school_swimsuit','cheerleader','ballerina','doctor','nurse','teacher','chef','waiter','waitress','bartender','soldier','pilot','astronaut','mechanic','detective','priest','nun','monk','miko','maid','butler','salaryman','idol','magical_girl','witch','wizard','knight','samurai','ninja','stethoscope','lab_coat','nurse_cap','chef_hat','police_uniform','military_uniform','naval_uniform','employee_uniform','hard_hat','briefcase','clipboard','headset','diving_suit','wetsuit','pilot_suit','easel','katana','shuriken','cowboy_hat','pirate_hat','hospital','classroom','office','restaurant','cafe','bar_(place)','shrine','church','library','motor_vehicle','military_vehicle','race_vehicle','train_station','pool','poolside','airship','axe','baseball_mitt','basketball','basketball_(object)','battleship','bread','broom','camera','cart','chess','computer','crystal_ball','dancer','exercise','guard_rail','hammer','jetpack','knife','mahjong','male_maid','meat','office_lady','on_motorcycle','on_scooter','pirate','police','policeman','princess','race_queen','racecar','rifle','sailor','scissors','sewing','teacher_and_student','traditional_nun','ufo','volleyball_(object)','volleyball_net','warship','whistle']);
 const VEHICLE_SPORT_JOB_EXTRA_TAGS = new Set(['muscle_car','red_car','white_car','black_car','blue_car','yellow_car','toy_car','on_car','pickup_truck','multiple_unit_train','submarine','taxi','convertible','carriage','sled','skis','snowboard','raft','hot_air_balloon','riding_animal','riding_dragon','bicycle_helmet','pilot_helmet','tank_helmet','mining_helmet','highway','airport','hangar','harbor','sail','tennis','table_tennis','golf','boxing','karate','skateboarding','jogging','figure_skating','ice_skating','yoga','camping','playing_sports','push-ups','barbell','table_tennis_ball','bowling_ball','spike_ball','baseball_helmet','yoga_mat','target','tennis_court','basketball_court','boxing_ring','wrestler','lifeguard','scientist','barista','farmer','firefighter','flight_attendant','mailman','housewife','cowboy','model','paint_palette','sheriff_badge','racing_suit','tool_belt','laboratory','farm','construction_site','space_station','battlefield','sports_utility_vehicle','armored_vehicle','vehicle_interior','subway_station','cowgirl_(western)','life_vest','accordion','aircraft_carrier','alchemy','american_football_uniform','archery_shooting_glove','armored_personnel_carrier','attack_helicopter','badminton_racket','banana_boat','band_(music)','barmaid','baseball_(object)','baseball_jersey','basketball_hoop','basketball_jersey','beach_volleyball','billiards','binaural_microphone','biplane','blacksmith','boombox','buddhist_nun','carhop','cashier','clarinet','conductor','cycling_uniform','cymbals','erhu','exercise_machine','female_butler','floatplane','french_horn','gladiator','gondola','guitar_strap','handrail','holding_bass_guitar','holding_dumbbell','holding_flute','holding_golf_club','holding_lyre','holding_mahjong_tile','holding_maracas','holding_paper_airplane','holding_racket','holding_skateboard','holding_stopwatch','holding_table_tennis_paddle','holding_tennis_racket','holding_trumpet','holding_whistle','in_shopping_cart','jet_airliner','jet_ski','kendo','king','maracas','marching_band','metal_baseball_bat','mma_gloves','music_stand','musical_staff','nakai_(waitress)','ocarina','on_boat','on_railroad_tracks','piano_bench','pirate_ship','poker','priestess','prince','pullcart','pushing_bicycle','queen','railroad_signal','rhythmic_gymnastics','rocket_ship','rowboat','sailboat','sailing_ship','saxophone','seaplane','shamisen','ship\'s_wheel','ship_turret','shipping_container','shipwreck','sports_festival','sports_panties','sports_sandals','streetcar','studio_microphone','sumo','swinging_baseball_bat','synthesizer','taiko_drum','train_conductor','train_station_platform','training','transverse_flute','trombone','ukulele','upright_piano','victorian_maid','viking','vintage_microphone','vinyl_record','working']);
@@ -1189,6 +1189,18 @@ const INFER_RULES = [
   [["heterochromia","glowing_eyes"], ["glowing_pupils"]],
   [["cat_ears","animal_ear_fluff"], ["colored_inner_animal_ears"]],
   [["piercing","earrings"], ["multiple_piercings"]],
+  [["oktoberfest", "beer_mug"], ["beer", "alcohol"]],
+  [["poppy_(flower)", "drugs"], ["drugged"]],
+  [["cigarette_pack", "lighter"], ["cigarette", "smoking"]],
+  [["cigar", "ashtray"], ["holding_cigar", "smoking"]],
+  [["wine_glass", "pouring"], ["wine", "alcohol"]],
+  [["tokkuri", "choko_(cup)"], ["sake", "alcohol"]],
+  [["beer_mug", "toasting_(gesture)"], ["beer", "alcohol"]],
+  [["cocktail_shaker", "bartender"], ["cocktail", "alcohol"]],
+  [["syringe", "drugs"], ["injection", "drugged"]],
+  [["marijuana", "cigarette"], ["smoking", "drugs"]],
+  [["champagne_flute", "toasting_(gesture)"], ["champagne", "alcohol"]],
+  [["ashtray", "cigarette_butt"], ["cigarette", "smoking"]],
 ];
 
 async function analyzeOne(bitmap, threshold){
@@ -9361,6 +9373,16 @@ const PHRASE = {
   "upshirt":"upshirt",
   "upshorts":"upshorts",
   "wardrobe_error":"wardrobe error",
+  "tokkuri":"a tokkuri sake flask",
+  "flask":"a flask",
+  "syringe":"a syringe",
+  "holding_syringe":"holding a syringe",
+  "lighting_cigarette":"lighting a cigarette",
+  "aphrodisiac":"an aphrodisiac",
+  "pill_bottle":"a pill bottle",
+  "vomit":"vomit",
+  "oktoberfest":"an Oktoberfest beer festival",
+  "poppy_(flower)":"a poppy flower",
 };
 function phrase(name){
   if(PHRASE[name]) return PHRASE[name];
@@ -9401,7 +9423,7 @@ function categorize(name){
   if(CAT.style.has(name) || STYLE_TAGS.has(name) || STYLE_EXTRA_TAGS.has(name)) return 'style';
   if(GORE_TAGS.has(name) || GORE_EXTRA_TAGS.has(name)) return 'feature';
   if(NSFW_TAGS.has(name) || NSFW_EXTRA_TAGS.has(name)) return 'body';
-  if(['bar_(place)','izakaya','tavern','bar_stool'].includes(name)) return 'scene';
+  if(['bar_(place)','izakaya','tavern','bar_stool','oktoberfest'].includes(name)) return 'scene';
   if(['smoking','drunk','drugged','vomiting','toasting_(gesture)','cigarette_kiss','lighting_cigarette','blowing_smoke','pouring','spilling','pouring_onto_self','pouring_onto_another','drinking_straw_in_mouth','blowing_bubble_gum','burp','swallowing','drinking_pee','bubble_tea_challenge'].includes(name)) return 'pose';
   if(SUBSTANCE_TAGS.has(name) || SUBSTANCE_EXTRA_TAGS.has(name)) return 'accessory';
   if(SCENE_TAGS.has(name) || SCENE_EXTRA_TAGS.has(name)) return 'scene';
@@ -11633,6 +11655,22 @@ const SUGGEST_GROUPS = [
     ["錠剤",["pill"]],
     ["薬瓶",["pill_bottle", "pill"]],
     ['ストローをくわえる',["drinking_straw_in_mouth"]],['曲がるストロー',["bendy_straw"]],['自分に注ぐ',["pouring_onto_self", "alcohol"]],['相手に注ぐ',["pouring_onto_another", "wine"]],['お香',["incense", "smoke"]],['香炉',["incense_burner", "incense"]],['風船ガム',["blowing_bubble_gum"]],['げっぷ',["burp", "drunk"]],['湯気のカップ',["steaming_cup"]],['瓶の蓋',["bottle_cap", "beer_bottle"]],['瓶の中',["in_bottle"]],['キノコを持つ',["holding_mushroom"]],['電子体温計',["digital_thermometer", "sick"]],['保健室の先生',["school_nurse"]],['丸底フラスコ',["round-bottom_flask"]],['三角フラスコ',["erlenmeyer_flask", "drugs"]],
+    ["オクトーバーフェスト",["oktoberfest", "beer", "alcohol"]],
+    ["ケシの花",["poppy_(flower)"]],
+    ["タバコをくわえる",["cigarette", "smoking"]],
+    ["ライターで火をつける",["lighting_cigarette", "lighter"]],
+    ["ビールを注ぐ",["pouring", "beer"]],
+    ["ワインを注ぐ",["pouring", "wine"]],
+    ["お酌をする",["pouring", "sake"]],
+    ["シャンパンを開ける",["champagne_bottle", "champagne"]],
+    ["赤提灯の居酒屋",["izakaya", "lantern", "beer"]],
+    ["ビアホール",["oktoberfest", "beer_mug", "beer"]],
+    ["シェーカーを振る",["holding_cocktail_shaker", "cocktail"]],
+    ["ロックグラス",["whiskey", "ice", "drinking_glass"]],
+    ["鏡開き",["sake", "masu", "alcohol"]],
+    ["薬を飲む",["pill", "medicine"]],
+    ["注射を打つ",["syringe", "injection"]],
+    ["幻覚キノコ",["holding_mushroom", "psychedelic", "drugs"]],
   ]},
   { title:'グロ・傷系（検閲なし）', items:[
     ['血',['blood']],['怪我',['injury']],['包帯',['bandages']],
@@ -19337,6 +19375,88 @@ const JP_TERMS = [ ["狙いを定める", ["aiming"]], ["こちらに狙いを�
 ["建設作業員", ["hard_hat"]],
 ["漁師", ["fishing"]],
 ["保安官", ["cowboy"]],
+["オクトーバーフェスト", ["oktoberfest", "beer", "alcohol"]],
+["ビール祭り", ["oktoberfest", "beer"]],
+["ケシの花", ["poppy_(flower)"]],
+["タバコをくわえる", ["cigarette", "smoking", "mouth_hold"]],
+["ライターで火をつける", ["lighting_cigarette", "holding_lighter", "lighter"]],
+["マッチで火をつける", ["matches", "lighting_cigarette"]],
+["副流煙", ["smoke", "cigarette"]],
+["葉巻を吸う", ["cigar", "smoking", "holding_cigar"]],
+["キセルを吸う", ["kiseru", "smoking"]],
+["パイプを吸う", ["smoking_pipe", "smoking"]],
+["禁煙席", ["no_smoking"]],
+["喫煙所", ["smoking", "cigarette"]],
+["灰皿に押し付ける", ["ashtray", "cigarette_butt"]],
+["吸い殻を捨てる", ["cigarette_butt", "ashtray"]],
+["ビールを注ぐ", ["pouring", "beer", "beer_mug"]],
+["ワインを注ぐ", ["pouring", "wine", "wine_glass"]],
+["日本酒を注ぐ", ["pouring", "sake", "tokkuri"]],
+["お酌をする", ["pouring", "sake", "alcohol"]],
+["杯を交わす", ["toasting_(gesture)", "sake", "sakazuki"]],
+["乾杯の音頭", ["toasting_(gesture)", "alcohol"]],
+["シャンパンを開ける", ["champagne_bottle", "champagne", "alcohol"]],
+["コルクを抜く", ["wine_bottle", "alcohol"]],
+["瓶の栓を抜く", ["bottle_cap", "alcohol"]],
+["栓抜き", ["bottle_cap", "beer_bottle"]],
+["ワインオープナー", ["wine_bottle", "wine"]],
+["バーの棚", ["bar_(place)", "liquor", "alcohol"]],
+["酒瓶の棚", ["bar_(place)", "alcohol", "bottle"]],
+["居酒屋の提灯", ["izakaya", "lantern"]],
+["赤提灯", ["izakaya", "lantern"]],
+["ビアホール", ["oktoberfest", "beer", "bar_(place)"]],
+["ワイナリー", ["wine", "wine_bottle"]],
+["酒蔵", ["sake", "sake_bottle"]],
+["醸造所", ["beer", "alcohol"]],
+["蒸留所", ["liquor", "alcohol"]],
+["ブドウ畑", ["wine"]],
+["ホップ", ["beer"]],
+["麦芽", ["beer"]],
+["二日酔いの朝", ["drunk", "alcohol"]],
+["酔い覚まし", ["drunk", "water"]],
+["迎え酒", ["drunk", "alcohol", "drinking"]],
+["一気飲みする", ["drinking", "alcohol", "drunk"]],
+["ショットをあおる", ["shot_glass", "liquor", "drinking"]],
+["テキーラショット", ["shot_glass", "liquor", "alcohol"]],
+["塩とレモン", ["shot_glass", "lemon_slice"]],
+["ライムを絞る", ["cocktail"]],
+["ミントの葉", ["cocktail"]],
+["カクテルを作る", ["cocktail_shaker", "cocktail", "bartender"]],
+["シェーカーを振る", ["holding_cocktail_shaker", "cocktail_shaker"]],
+["ステアする", ["cocktail", "bartender"]],
+["ロックグラス", ["whiskey", "drinking_glass", "ice"]],
+["ハイボールグラス", ["whiskey", "drinking_glass", "soda"]],
+["ビールピッチャー", ["beer", "beer_mug"]],
+["樽ビール", ["beer", "alcohol"]],
+["ワイン樽", ["wine", "alcohol"]],
+["酒樽", ["sake", "alcohol"]],
+["鏡開き", ["sake", "masu", "alcohol"]],
+["熱燗の徳利", ["tokkuri", "sake", "steaming_cup"]],
+["甘酒を飲む", ["sake", "drinking"]],
+["ゆず酒", ["liquor", "alcohol"]],
+["自家製酒", ["alcohol", "liquor"]],
+["密造酒", ["liquor", "alcohol", "flask"]],
+["薬を飲む", ["pill", "medicine", "drinking"]],
+["錠剤を飲む", ["pill", "swallowing"]],
+["カプセル薬", ["pill", "pill_bottle"]],
+["注射を打つ", ["syringe", "injection", "holding_syringe"]],
+["点滴を受ける", ["intravenous_drip", "syringe"]],
+["大麻を吸う", ["marijuana", "smoking", "drugs"]],
+["ジョイントを吸う", ["marijuana", "smoking", "cigarette"]],
+["幻覚キノコ", ["holding_mushroom", "psychedelic", "drugs"]],
+["サイケな色", ["psychedelic", "colored_smoke"]],
+["媚薬を飲む", ["aphrodisiac", "drugged", "drinking"]],
+["薬漬け", ["drugs", "drugged", "pill"]],
+["過剰摂取", ["drugs", "drugged", "pill"]],
+["禁断症状", ["drugged", "drugs", "trembling"]],
+["煙の渦の線画", ["smoke swirl lineart"]],
+["酒瓶の線画", ["liquor bottle lineart"]],
+["ワイングラスの線画", ["wine glass lineart"]],
+["ビールジョッキの線画", ["beer mug lineart"]],
+["タバコの煙の線画", ["cigarette smoke lineart"]],
+["バーのネオン線画", ["bar neon sign lineart"]],
+["徳利とお猪口の線画", ["tokkuri and choko lineart"]],
+["注射器の線画", ["syringe lineart"]],
 ];
 function applyFixText(){
   if(!lastState) return;
@@ -19532,7 +19652,8 @@ const LINEART_GROUPS = [
   {title:'線画技法追加16', items:[["絵霞の雲線画",["egasumi cloud lineart"]],["メアンドロス文様線画",["meandros pattern lineart"]],["祥雲の線画",["xiangyun cloud lineart"]],["フルティガーエアロの泡線画",["frutiger aero bubble lineart"]],["天使界隈レース線画",["tenshi kaiwai lace lineart"]],["ドット絵ハート線画",["pixel heart lineart"]],["フィルム枠線画",["film strip frame lineart"]],["ホログラム画面線画",["holographic interface lineart"]]]},
   {title:'線画技法追加17', items:[["血飛沫の線画",["blood splatter lineart"]], ["包帯の巻き線画",["bandage wrap lineart"]], ["骨格の線画",["skeleton structure lineart"]], ["ひび割れの線画",["cracked surface lineart"]], ["鎖と枷の線画",["chains and shackles lineart"]], ["操り糸の線画",["puppet strings lineart"]], ["彼岸花の線画",["spider lily lineart"]], ["瓦礫の線画",["rubble debris lineart"]]]},
   {title:'線画技法追加18', items:[["レースランジェリー線画",["lace lingerie lineart"]], ["コルセットの編み上げ線画",["corset lacing lineart"]], ["網タイツの編み目線画",["fishnet mesh lineart"]], ["ブラストラップ線画",["bra strap lineart"]], ["首輪とリード線画",["collar and leash lineart"]], ["縄縛りの交差線画",["shibari rope crossing lineart"]], ["ラテックスの光沢線画",["latex sheen lineart"]], ["ハート瞳の線画",["heart-shaped pupils lineart"]]]},
-  {title:'線画技法追加19', items:[["手のジェスチャー線画",["hand gesture lineart"]], ["指ハートの線画",["finger heart lineart"]], ["ハートの手の線画",["heart hands lineart"]], ["敬礼の線画",["salute pose lineart"]], ["手招きの線画",["beckoning hand lineart"]], ["祈りの手の線画",["praying hands lineart"]], ["指さしの線画",["pointing hand lineart"]], ["拍手の線画",["clapping hands lineart"]]]}
+  {title:'線画技法追加19', items:[["手のジェスチャー線画",["hand gesture lineart"]], ["指ハートの線画",["finger heart lineart"]], ["ハートの手の線画",["heart hands lineart"]], ["敬礼の線画",["salute pose lineart"]], ["手招きの線画",["beckoning hand lineart"]], ["祈りの手の線画",["praying hands lineart"]], ["指さしの線画",["pointing hand lineart"]], ["拍手の線画",["clapping hands lineart"]]]},
+  {title:'線画技法追加20', items:[["煙の渦の線画", ["smoke swirl lineart"]], ["酒瓶の線画", ["liquor bottle lineart"]], ["ワイングラスの線画", ["wine glass lineart"]], ["ビールジョッキの線画", ["beer mug lineart"]], ["タバコの煙の線画", ["cigarette smoke lineart"]], ["バーのネオン線画", ["bar neon sign lineart"]], ["徳利とお猪口の線画", ["tokkuri and choko lineart"]], ["注射器の線画", ["syringe lineart"]]]},
 ];
 function renderLineart(){
   const wrap = $('lineartGroups');
