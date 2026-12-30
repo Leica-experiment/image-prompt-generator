@@ -9627,7 +9627,7 @@ function buildComposition(tags, rating, selected, lang){
   lines.push(L.scene+'：\n'+([fmt(sceneLight), toneBits.join(jp?'、':', ')].filter(Boolean).join(jp?'。':'. ')||L.none)+(jp?'。':'.'));
   lines.push(L.comp+'：\n'+([fmt(comp), tone?((tone.portrait?L.portrait:L.landscape)+' '+tone.aspect):'', L.center].filter(Boolean).join(jp?'。':'. '))+(jp?'。':'.'));
   lines.push(L.style+'：\n'+([fmt(style), toneBits.join(jp?'、':', ')].filter(Boolean).join(jp?'。':'. ')||L.none)+(jp?'。':'.'));
-  return lines.join('\n\n');
+  return (jp?'【画像生成プロンプト】':'[Image Generation Prompt]')+'\n\n'+lines.join('\n\n');
 }
 
 function buildJpSentence(tags, rating, selected){
