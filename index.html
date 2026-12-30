@@ -3066,6 +3066,9 @@ function buildNegative(tags, rating){
   const realistic = names.has('realistic') || names.has('photorealistic') || names.has('photo_(medium)');
   if(realistic) neg.push('anime','cartoon','illustration','cgi','3d render');
   else if(!names.has('3d')) neg.push('photorealistic','realistic','photo','3d render');
+  if(typeof conflictRemovals==='function'){
+    conflictRemovals([...names]).forEach(n=>neg.push(n.replace(/_/g,' ')));
+  }
   return [...new Set(neg)].join(', ');
 }
 
