@@ -4378,7 +4378,7 @@ function renderOutput(){
   const rm = [...((lastState.lastRemoved) || [])];
   $('removedView').innerHTML = rm.length ? '消した部分: <span style="color:#e06c5a;font-weight:700;text-decoration:line-through;">' + rm.map(n=>n.replace(/_/g,' ')).join(', ') + '</span>' : '';
   highlightInto($('promptView'), $('promptText').value, changedNames, blueNames);
-  highlightInto($('negativeView'), $('negativeText').value, []);
+  highlightInto($('negativeView'), $('negativeText').value, [], [...conflictRemovals(effTags.map(t=>t.name)), ...rm]);
   $('outPrompt').hidden = false;
   $('outJp').hidden = false;
   $('editBox').hidden = false;
