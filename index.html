@@ -22644,7 +22644,7 @@ const LINEART_GROUPS = [{title:'線画技法追加79', items:[["魚雷の線画"
   {title:'線画技法追加12', items:[["構図のラフ線",["composition rough lines"]],["消失点の補助線",["vanishing point guide lines"]],["パースの補助線",["perspective guide lines"]],["コマ割り線",["comic panel divider lines"]],["対角線の補助線",["diagonal guide lines"]],["三分割の補助線",["rule of thirds guide lines"]],["視線誘導の線",["eye guidance lines"]],["枠線の線画",["frame border lineart"]]]},
   {title:'線画技法追加13', items:[["光芒の線",["radiant light rays lineart"]],["放射光の線",["radiating light lines"]],["影の斜線",["diagonal shadow hatching"]],["月明かりの輪郭線",["moonlit outline lineart"]],["星屑の点描線",["stardust stipple lines"]],["雨粒の線",["raindrop lineart"]],["雪の結晶線",["snowflake crystal lineart"]],["虹の弧線",["rainbow arc lineart"]]]},
   {title:'線画技法追加14', items:[["動物の毛並み線",["animal fur lineart"]],["羽根の線画",["feather lineart"]],["鱗の線画",["scale pattern lineart"]],["肉球の線画",["paw pad lineart"]],["獣耳の輪郭線",["animal ear outline lineart"]],["尻尾の毛流れ線",["tail fur flow lines"]],["蝶の羽根線画",["butterfly wing lineart"]],["魚のヒレ線画",["fish fin lineart"]]]},
-  {title:'線画技法追加15', items:[["リボンの結び目線画",["ribbon knot lineart"]],["傘の骨組み線画",["umbrella frame lineart"]],["バッグの縫い目線",["bag stitching lines"]],["王冠の装飾線画",["crown ornament lineart"]],["トランプの図柄線画",["playing card motif lineart"]],["本のページ線",["book page lines"]],["風船の輪郭線",["balloon outline lineart"]],["武器の刃線",["weapon blade lineart"]]]},,
+  {title:'線画技法追加15', items:[["リボンの結び目線画",["ribbon knot lineart"]],["傘の骨組み線画",["umbrella frame lineart"]],["バッグの縫い目線",["bag stitching lines"]],["王冠の装飾線画",["crown ornament lineart"]],["トランプの図柄線画",["playing card motif lineart"]],["本のページ線",["book page lines"]],["風船の輪郭線",["balloon outline lineart"]],["武器の刃線",["weapon blade lineart"]]]},
   {title:'線画技法追加16', items:[["絵霞の雲線画",["egasumi cloud lineart"]],["メアンドロス文様線画",["meandros pattern lineart"]],["祥雲の線画",["xiangyun cloud lineart"]],["フルティガーエアロの泡線画",["frutiger aero bubble lineart"]],["天使界隈レース線画",["tenshi kaiwai lace lineart"]],["ドット絵ハート線画",["pixel heart lineart"]],["フィルム枠線画",["film strip frame lineart"]],["ホログラム画面線画",["holographic interface lineart"]]]},
   {title:'線画技法追加17', items:[["血飛沫の線画",["blood splatter lineart"]], ["包帯の巻き線画",["bandage wrap lineart"]], ["骨格の線画",["skeleton structure lineart"]], ["ひび割れの線画",["cracked surface lineart"]], ["鎖と枷の線画",["chains and shackles lineart"]], ["操り糸の線画",["puppet strings lineart"]], ["彼岸花の線画",["spider lily lineart"]], ["瓦礫の線画",["rubble debris lineart"]]]},
   {title:'線画技法追加18', items:[["レースランジェリー線画",["lace lingerie lineart"]], ["コルセットの編み上げ線画",["corset lacing lineart"]], ["網タイツの編み目線画",["fishnet mesh lineart"]], ["ブラストラップ線画",["bra strap lineart"]], ["首輪とリード線画",["collar and leash lineart"]], ["縄縛りの交差線画",["shibari rope crossing lineart"]], ["ラテックスの光沢線画",["latex sheen lineart"]], ["ハート瞳の線画",["heart-shaped pupils lineart"]]]},
@@ -22671,7 +22671,7 @@ function renderLineart(){
   const wrap = $('lineartGroups');
   if(!wrap || !lastState) return;
   wrap.innerHTML = '';
-  LINEART_GROUPS.forEach(g=>{
+  LINEART_GROUPS.filter(Boolean).forEach(g=>{
     const det = document.createElement('details');
     det.className = 'seriesFold';
     const key0 = '線画:' + g.title;
@@ -22752,7 +22752,7 @@ function renderSuggest(){
     det.append(chips);
     wrap.append(det);
   }
-  SUGGEST_GROUPS.forEach(g=>{
+  SUGGEST_GROUPS.filter(Boolean).forEach(g=>{
     const det = document.createElement('details');
     det.className = 'seriesFold';
     det.dataset.title = g.title;
