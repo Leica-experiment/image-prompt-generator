@@ -42,6 +42,15 @@
   #btnTag:active{background:var(--clay-dark);}
   #btnSentence{background:var(--sage);}
   #btnComp{background:#6b5b73;}
+  #btnManual{background:#7a6a58;}
+  [hidden]{display:none !important;}
+  #wizard{margin-top:14px;} #wizard h2{font-size:19px;margin:6px 0 12px;}
+  .wzFoot{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin:18px 0 30px;}
+  .wzTabs{display:flex;flex-direction:column;gap:8px;}
+  .wzBtn{appearance:none;border:1px solid var(--border);background:var(--panel2);color:var(--text);border-radius:12px;padding:13px 20px;font-size:15px;cursor:pointer;font-family:inherit;}
+  .wzNext{background:var(--clay);color:#fff;font-weight:700;min-width:150px;}
+  .wzResult{background:var(--panel2);border:1px solid var(--border);border-radius:12px;padding:12px;margin-top:10px;white-space:pre-wrap;word-break:break-word;font-size:14px;line-height:1.6;}
+  .wzResult h3{margin:0 0 6px;font-size:14px;}
   #btnSentence:active{background:var(--sage-dark);}
   .buttons button:disabled{opacity:.45; cursor:default;}
   #status{color:var(--muted); font-size:13px; min-height:22px; margin:8px 2px 0;}
@@ -155,9 +164,32 @@
     <button id="btnTag">タグで生成</button>
     <button id="btnSentence">文章で生成</button>
     <button id="btnComp">【】構図出力</button>
+    <button id="btnManual">自分で作成</button>
   </div>
 
-  <div class="langRow">
+  <section id="wizard" hidden>
+    <h2 id="wzTitle"></h2>
+    <div id="wzPromptSlot"></div>
+    <div id="wzStep1"><div id="wzCharSlot"></div></div>
+    <div id="wzStep2" hidden><div id="wzSuggestSlot"></div></div>
+    <div id="wzStep3" hidden><div id="wzLineartSlot"></div></div>
+    <div id="wzStep4" hidden>
+      <div class="wzResult"><h3>プロンプト（英語）</h3><div id="wzResPromptEn"></div></div>
+      <div class="wzResult"><h3>プロンプト（日本語）</h3><div id="wzResPromptJp"></div></div>
+      <div class="wzResult"><h3>ネガティブプロンプト（英語）</h3><div id="wzResNegEn"></div></div>
+      <div class="wzResult"><h3>ネガティブプロンプト（日本語）</h3><div id="wzResNegJp"></div></div>
+    </div>
+    <div class="wzFoot">
+      <div class="wzTabs" id="wzTabs" hidden>
+        <button class="wzBtn" data-wzgo="1">キャラクターを修正</button>
+        <button class="wzBtn" data-wzgo="2">修正の提案へ戻る</button>
+        <button class="wzBtn" data-wzgo="3">線画調整へ戻る</button>
+      </div>
+      <button class="wzBtn" id="wzBack">戻る</button>
+      <button class="wzBtn wzNext" id="wzNext">次へ</button>
+    </div>
+  </section>
+  <div class="langRow" id="langRow">
     <span>タグ出力の言語</span>
     <div class="langToggle" role="group" aria-label="タグ出力の言語">
       <button id="langEn" class="on">英語</button>
@@ -12541,7 +12573,7 @@ function renderOutput(){
   lastState.effTags = effTags;
   // 修正で露出系を足したら判定も連動させる（ネガティブとの矛盾防止）
   const EXPLICIT_TAGS = ['nude','completely_nude','topless','bottomless','sex','penis','pussy','nipples'];
-  const rating = EXPLICIT_TAGS.some(n=>effTags.some(t=>t.name===n)) ? 'explicit' : lastState.rating;
+  const rating = EXPLICIT_TAGS.some(n=>effTags.some(t=>t.name===n)) ? {name:'explicit',score:1} : lastState.rating;
   $('promptTitle').textContent = mode === 'tag'
     ? 'プロンプト（タグ形式・' + (tagLang === 'jp' ? '日本語' : '英語') + '）'
     : mode === 'composition'
@@ -12575,6 +12607,7 @@ function renderOutput(){
   renderLineart();
   $('plansBox').hidden = false;
   $('outNegative').hidden = false;
+  if(window.__wizardActive){ $('editBox').hidden=true; $('outJp').hidden=true; $('plansBox').hidden=true; }
 }
 
 
@@ -23178,6 +23211,80 @@ const _bq=$('btnQwen'); if(_bq) _bq.addEventListener('click', runQwen);
 $('btnTag').addEventListener('click', ()=>generate('tag'));
 $('btnSentence').addEventListener('click', ()=>generate('sentence'));
 $('btnComp').addEventListener('click', ()=>generate('composition'));
+
+// ===== 自分で作成（手動ウィザード） =====
+let wzStep = 1;
+const wzOrig = {};
+['outPrompt','outNegative','candBox','suggestBox','lineartBox'].forEach(id=>{
+  const el=$(id); wzOrig[id]={parent:el.parentNode, next:el.nextSibling};
+});
+function wzRestore(){
+  ['outPrompt','outNegative','candBox','suggestBox','lineartBox'].forEach(id=>{
+    const o=wzOrig[id]; o.parent.insertBefore($(id), o.next);
+  });
+}
+function wzShow(step){
+  wzStep=step;
+  const titles={1:'1. キャラクターを選ぶ',2:'2. 修正の提案',3:'3. 線画調整',4:'4. 結果の確認'};
+  $('wzTitle').textContent=titles[step];
+  [1,2,3,4].forEach(n=>{ $('wzStep'+n).hidden = n!==step; });
+  $('wzPromptSlot').hidden = step===4;
+  $('wzTabs').hidden = step!==4;
+  $('wzBack').textContent = step===1 ? 'やめる' : '戻る';
+  $('wzBack').style.visibility = step===4 ? 'hidden' : 'visible';
+  $('wzNext').textContent = step===4 ? '決定' : '次へ';
+  if(step===1){
+    $('candBox').hidden=false; $('candBox').open=true;
+    if(lastState && !lastState.selected.size) $('charDecided').textContent='キャラクター選択なしでも大丈夫です。選ぶとそのキャラクターのタグが追加されます。';
+  }
+  if(step===2){ $('suggestBox').hidden=false; $('suggestBox').open=true; }
+  if(step===3){ $('lineartBox').hidden=false; $('lineartBox').open=true; }
+  if(step===4 && lastState){
+    const eff=lastState.effTags||[], sel=[...lastState.selected];
+    $('wzResPromptEn').textContent=buildTagPrompt(eff, lastState.rating, sel);
+    $('wzResPromptJp').textContent=buildJpTags(eff, lastState.rating, sel);
+    $('wzResNegEn').textContent=$('negativeText').value;
+    $('wzResNegJp').textContent=$('negativeText').value.split(', ').map(n=>jpTag(n.trim().replace(/ /g,'_'))).join('、');
+  }
+  window.scrollTo(0,0);
+}
+function wzStart(){
+  appliedSuggest.clear();
+  preselectedChar=null;
+  lastState={ tags:[], rating:{name:'general',score:1}, mode:'tag', results:[], candidates:[], selected:new Set(),
+    removed:new Set(), added:[], manualChar:true, charAdded:[], lastChanged:new Set(), lastRemoved:new Set(), effTags:[] };
+  window.__wizardActive=true;
+  $('drop').hidden=true; document.querySelector('.buttons').hidden=true;
+  $('langRow').hidden=true; $('status').hidden=true; $('barWrap').hidden=true;
+  $('editBox').hidden=true; $('outJp').hidden=true; $('plansBox').hidden=true;
+  $('wizard').hidden=false;
+  $('wzPromptSlot').append($('outPrompt'), $('outNegative'));
+  $('wzCharSlot').append($('candBox'));
+  $('wzSuggestSlot').append($('suggestBox'));
+  $('wzLineartSlot').append($('lineartBox'));
+  renderCandidates();
+  renderOutput();
+  wzShow(1);
+}
+function wzEnd(decided){
+  window.__wizardActive=false;
+  wzRestore();
+  $('wizard').hidden=true;
+  $('drop').hidden=false; document.querySelector('.buttons').hidden=false;
+  $('langRow').hidden=false; $('status').hidden=false; $('barWrap').hidden=false;
+  if(decided && lastState){
+    renderCandidates(); renderOutput();
+    $('outPrompt').hidden=false; $('outPrompt').open=true;
+    $('outNegative').hidden=false; $('outNegative').open=true;
+    setStatus('自分で作成したプロンプトです。');
+    requestAnimationFrame(()=>$('outPrompt').scrollIntoView({behavior:'smooth',block:'start'}));
+  }
+}
+$('btnManual').addEventListener('click', wzStart);
+$('wzNext').addEventListener('click', ()=>{ if(wzStep<4) wzShow(wzStep+1); else wzEnd(true); });
+$('wzBack').addEventListener('click', ()=>{ if(wzStep===1) wzEnd(false); else wzShow(wzStep-1); });
+document.querySelectorAll('[data-wzgo]').forEach(b=>b.addEventListener('click', ()=>wzShow(+b.dataset.wzgo)));
+$('candBox').addEventListener('toggle', ()=>{ if(window.__wizardActive && wzStep===1 && !$('candBox').open) $('candBox').open=true; });
 </script>
 </body>
 </html>
