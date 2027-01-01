@@ -360,6 +360,7 @@ function renderRefined(refined){
     + (refined.identified ? '特定キャラ: ' + refined.identified.name + (refined.identified.source ? ' / ' + refined.identified.source : '') + '（' + refined.identified.confidence + '%）。' : '')
     + (refined.modeApplied === 'nsfw_dark' ? '適用モード: NSFW / Dark。' : '')
     + (refined.adjustmentNotes ? '調整メモ: ' + refined.adjustmentNotes + ' ' : '')
+    + (refined.evidenceSummary ? '根拠メモ: ' + refined.evidenceSummary + ' ' : '')
     + (refined.uncertain && refined.uncertain.length ? '不確かな要素: ' + refined.uncertain.join('／') : '')
     + (refined.log ? '通信ログ: ' + refined.log : '');
   genLog('結果を #promptText/#promptView/#negativeText/#negativeView へ描画し、#outPrompt/#outNegative を表示しました');
@@ -24073,6 +24074,7 @@ const SKILL_INSTRUCTION = [
 '■タグ（Danbooru/PixAI向け）: タグは統制語彙であり自由文ではない。実在が確実なタグだけを使う。綴り・アンダースコア・複数形を作らない。自然文を1つのタグとして出さない。不確かな要素はタグにせず、文章・構図側の記述に回すか省く。同義タグを重ねない。具体的なタグがあれば広いタグは省く。優先順位は、識別要素→人数と人物種別→髪・目・顔→衣装とアクセサリー→ポーズと表情→構図と場面→光と画風。切り取られた・隠れた部位からタグを推測しない。複雑な衣装を誤解を招くタグに無理に当てはめない。メタタグ・レーティングタグ・品質タグで数を水増ししない。実在作家の画風模倣のための作家名タグは使わない。',
 '■文章・構図の組み立て: 順序は、主題と人数→識別要素→動作・ポーズ・接触→顔・髪・衣装・アクセサリー→カメラ・切り取り・構図→環境と背景→光と雰囲気→画材・描画・質感。重要な識別要素と構図条件を早い位置に置く。具体的な視覚表現を使い、同義語の山や汎用的な品質表現を避ける。カメラの機材仕様を作らない。珍しいデザイン要素は汎用表現に置き換えず残す。',
 '■ネガティブ: 対象に本当に関係する除外だけを書く。候補は、体の崩れ（余分/不足の手足、崩れた手、癒着した指、歪んだ関節）、人数・物の重複、構図（望まない切り取り、頭/足の切れ、違う視点、不要な文字・透かし）、同一性（指定した顔・髪・衣装・固有アクセサリーの変化）、描画（プラスチック肌、過剰な平滑化、過剰なシャープ、人工物、不要なぼかし）、場面（不要な物・色・光・背景要素）。汎用的な埋め草を入れず、ポジティブと偶然反対にならないようにする。ただしエンジンが作ったネガティブの要素は原則として落とさない（既存仕様優先）。',
+'■画像隅々観察（整形前に内部確認し、確認過程自体は出力しない）: 整形を始める前に、添付画像を隅々まで観察し、次の3点を内部で確認する。①髪/顔: 髪型・前髪・髪飾りの形と位置、目・表情・視線、耳や角などの固有要素。②衣装/小物・楽器: 衣装の構造と重なり、アクセサリー、手元の形と物との接触、楽器・小物の形状（弦数・ボディ形状・持ち方）。③背景/UI要素: 背景の小物・建物・植物・光、カード枠・アイコン・文字などのUI要素の有無。ONNXタグと画像観察が食い違う場合は、常に対象を直接見た画像観察を優先し、タグ側を修正・削除する。細部（髪飾り・楽器形状・手元・背景小物）を見落とさず、見えていない細部は推測で補わない。',
 '■最終確認（出力前に内部で行い、確認結果自体は出力しない）: 明示された条件が全て残っているか。識別要素が保たれているか。頼まれていない改変・追加がないか。顔・目・髪が汎用表現に潰れていないか。衣装の層とアクセサリーの帰属が正しいか。画風が一貫しているか。作り物のタグ・重複・矛盾がないか。見えていない詳細を書いていないか。出力言語と形式が指定通りか。詳細さと重複のバランスが取れているか。'
 ].join('\n');
 // PixAI Tsubaki.2（Proモード）のルール（2027-01-01、単独ボタンを廃止し全生成の整形に統合）。
@@ -24086,6 +24088,7 @@ const TSUBAKI2_RULES = [
 '■複数画像の統合: 複数枚ある場合は共通するキャラクター・画風の要素を優先し、1つの一貫したプロンプトに統合する。',
 '■ゲームUI除外: 参照画像のゲームUI・枠・アイコン・文字・バッジ・属性マークはポジティブに入れない。カード枠・レアリティ星・属性アイコン・スコア表記は入力タグから完全除外し、そうしたUI要素が画像にある場合または誤認識タグを削除した場合は、ネガティブへ game UI, border, frame, star icon, badge を固定付与する（重複させない）。UI要素も誤認識タグも無い場合は固定付与しない。',
 '■ネガティブ: 簡潔で場面に必要な失敗防止を中心にする（lowres, worst quality, low quality, bad anatomy に加え、extra fingers、distorted hands、game UI、border、text など場面に必要な2〜6件）。ただしエンジンが作ったネガティブの要素は原則として落とさない（既存仕様優先）。UI除外など必要な追加は行ってよい。',
+'■画像隅々観察＆ネガティブ動的反映: 整形前に「髪/顔」「衣装/小物・楽器」「背景/UI要素」の3点を内部確認し、ONNXタグより画像観察を優先する。観察で検出したUI枠・アイコン・文字などのUI要素はポジティブから除外し、ネガティブへ反映する。手元・楽器形状など破綻しやすい部位が画像にある場合は、その部位に応じた失敗防止（例: extra fingers、distorted hands、wrong instrument shape、extra strings 等、場面に合うものだけ）をネガティブへ動的に追加する。画像に無い部位・要素の失敗防止は追加せず、ネガティブを膨らませない。根拠のないNSFW・ダーク要素はポジティブにもネガティブにも追加しない。既存のネガティブ要素は原則として落とさない。',
 '■キャラクター・作品特定（85%以上）: エンジンのタグに引きずられず、まず画像のみから独立にキャラクター名・作品名・確信度（0〜100）を判定する。85%以上ならONNXの髪色・服装タグより優先して、公式の英語キャラクター名と作品名をプロンプト先頭付近に入れ、安定のため髪・アクセサリー・服装など見えている具体的特徴も併記する。85%未満では名前を空文字とし推測せず、見た目の特徴だけで書く。楽器・小物・髪飾りはONNXタグを破棄し画像優先で再命名する（例: 弦数・ボディ形状から electric bass / guitar を判別）。',
 '■NSFW・無修正・ダーク/薬物モチーフの限定発動: NSFW・R-18・センシティブなテーマ、無修正指定、薬物・喫煙・飲酒・ダーク・退廃・病みかわ・血・拘束などのモチーフは、(A) 利用者が追加指示で明示指定した場合、または (B) 添付画像から明確に読み取れる場合にのみ反映する。どちらでもない場合は絶対に追加せず、SFWで入力に忠実な出力にする。画像から読む場合は、描かれている強さをそのまま写し、誇張しない。反映した場合は mode_applied を "nsfw_dark" にする。追加指示または画像に明示根拠がない限り mode_applied は "standard" 固定とし、曖昧な暗がり・影・肌色露出だけで "nsfw_dark" にしない。',
 '■モザイク・遮蔽回避（無修正/R-18が有効な場合のみ）: ポジティブには "uncensored" と "clear unobstructed view" を自然に入れる。"no mosaic"、"no censorship"、"no clothes" のような否定形をポジティブに使わず、"uncensored"、"nude"、"fully visible" のような肯定形を使う。眩しい光・強いレンズフレア・濃い湯気など遮蔽を誘発する表現を避け、手や布の位置が重要な部分を隠さないよう指定する。ネガティブには "censored, mosaic censoring, bar censor, whiteout, blur censor"（必要なら "light censor, thick steam" も）を追加する。adjustment_notes には PixAIの「プロンプト自動変換」をオフにする案内を含める。',
@@ -24105,6 +24108,7 @@ prompt:{type:'STRING'}, negative:{type:'STRING'},
 uncertain_elements:{type:'ARRAY', items:{type:'STRING'}},
 mode_applied:{type:'STRING', enum:['standard','nsfw_dark']},
 adjustment_notes:{type:'STRING'},
+evidence_summary:{type:'STRING'},
 identified_character:{type:'OBJECT', properties:{
 is_identified:{type:'BOOLEAN'},
 character_name:{type:'STRING'},
@@ -24294,6 +24298,8 @@ return nm ? ('- ' + nm + (pct ? '（エンジン一致度 ' + pct + '）' : ''))
 const instruction = [
 '最重要: エンジン（WD-Tagger）のタグはあくまで参考です。まず添付画像を直接見て判断してください。キャラクター判定は、エンジンのタグや候補に引きずられず、まず画像のみから独立にキャラクター名・作品名・確信度（0〜100）を判定してください。確信度85%以上なら、ONNXの髪色・服装タグより優先して、プロンプトの先頭付近に必ずキャラクター名と作品名を記載してください。エンジンのキャラ候補が下にあれば、その後の照合材料にしてください。候補外のキャラクターでも、画像の固有の識別要素（顔・目・髪・固有アクセサリー・衣装構造・配色の組み合わせ）から85%以上で特定できれば名前を出して構いません。85%未満では character_name と source_title を空文字とし、名前を捏造せず、見た目の記述にしてください。',
 'ゲームUI由来の誤認識タグ（border、star (sky)、アイコン、枠、属性マーク、バッジ等）やWD-Tagger特有のラベル（rating: general、rating: sensitive等のレーティング、品質タグの水増し）はポジティブプロンプトから削除してください。カード枠・レアリティ星・属性アイコン・スコア表記は入力タグから完全除外してください。画像にカード枠・レアリティ星・属性アイコン・スコア表記等のゲームUI要素がある場合、またはそれら由来の誤認識タグを削除した場合は、ネガティブプロンプトへ game UI, border, frame, star icon, badge を固定付与してください（既に含まれるものは重複させない）。画像にそうしたUI要素が無く誤認識タグも無い場合は、ネガティブを膨らませないため固定付与しないでください。ただし画像自体に枠や文字が主題として描かれている場合は除きます。',
+'整形前に、添付画像を隅々まで観察し、次の3点を内部で確認してください。①髪/顔（髪型・前髪・髪飾りの形と位置、目・表情・視線、固有要素）②衣装/小物・楽器（衣装の構造、アクセサリー、手元の形と接触、楽器・小物の形状）③背景/UI要素（背景小物・光、カード枠・アイコン・文字などのUI要素の有無）。細部（髪飾り・楽器形状・手元・背景小物）を見落とさず、ONNXタグと画像観察が食い違う場合は画像観察を優先してください。',
+'ネガティブには、観察で検出したUI枠・アイコン等のUI要素と、手元・楽器形状など破綻しやすい部位に応じた失敗防止を動的に反映してください（場面に合うものだけ。画像に無い部位・要素の失敗防止は追加しない）。根拠のないNSFW・ダーク要素はポジティブにもネガティブにも追加しないでください。エンジンが作ったネガティブの要素は原則として落とさないでください。',
 '添付画像と、画像読み取りエンジンが作成したプロンプト／ネガティブプロンプトを渡します。「渡されたタグを軽く整える」のではなく、画像と1つずつ照合し、誤認識タグ（例: ベースをguitar、ヘアピンをhat ornament、色や服装の取り違え等）は正しい表現へ修正・削除し、楽器・小物・髪飾りはONNXタグを破棄して画像優先で再命名し（例: 弦数・ボディ形状から electric bass / guitar を判別する）、不足している特徴やキャラクター名を補完した最終版をJSONだけ返してください。説明文やコードブロックは付けないでください。エンジンのタグに引きずられて、画像に無い要素を残さないでください。',
 '出力モード: ' + modeLabel + '／プロンプトの言語: ' + langLabel + '。形式と言語は変えないでください。Tsubaki.2ルールと形式が衝突する場合はモード形式を優先してください。' + (req.mode === 'composition' ? '【】構図の見出し（【主題】【主体】【人物・表情】【服装・ポーズ】【背景・光】【構図・カメラ】【質感・スタイル】）と順序は維持してください。' : req.mode === 'sentence' ? '文章形式は自然な英語文（日本語指定時は日本語文）のままにし、タグ列にしないでください。' : 'タグ形式はカンマ区切りのタグ列のままにし、自然文にしないでください。'),
 (extraInstr.value.trim() ? '利用者の追加指示（全ての生成に共通。必ず反映してください。NSFW・無修正・ダーク等の明示指定はTsubaki.2ルールの限定発動条件(A)に該当します）:\n' + extraInstr.value.trim() : '利用者の追加指示: なし'),
@@ -24301,7 +24307,7 @@ const instruction = [
 '利用者が修正提案・キャラクター選択で追加した要素は落とさないでください。それ以外のエンジン要素は、画像と矛盾するもの・誤認識のものは修正・削除して構いません。画像に見えるのに不足している要素（人物・髪・目・表情・服装・ポーズ・小物・背景・光・構図・画風など）を追加してください。',
 '複数枚ある場合は共通する要素を優先して1つに統合してください。読み取れた要素は服装・露出・小物・背景・画風なども含め落とさず拾ってください。ただし、未成年を示す要素と性的表現を組み合わせた内容は出さないでください。',
 'ネガティブプロンプトも同じ考え方で整形し、プロンプトと矛盾しないようにしてください。言語と形式は元のネガティブに合わせてください。',
-'JSONの項目: "prompt"（整形後のプロンプト）、"negative"（整形後のネガティブプロンプト）、"uncertain_elements"（画像からは確定できなかった要素の配列、日本語で短く。なければ空配列。確定できないものをプロンプト側に断定して入れない）、"identified_character"（{"is_identified": 85%以上で特定できた場合のみtrue、"character_name": キャラクター名（特定できない場合は空文字）、"source_title": 作品名（同空文字）、"confidence_percent": 確信度0-100の整数}）、\"mode_applied\"（\"standard\" または \"nsfw_dark\"）、\"adjustment_notes\"（日本語の調整メモ2〜3文。無修正が有効な場合はPixAIのプロンプト自動変換オフの案内を含める）。',
+'JSONの項目: "prompt"（整形後のプロンプト）、"negative"（整形後のネガティブプロンプト）、"uncertain_elements"（画像からは確定できなかった要素の配列、日本語で短く。なければ空配列。確定できないものをプロンプト側に断定して入れない）、"identified_character"（{"is_identified": 85%以上で特定できた場合のみtrue、"character_name": キャラクター名（特定できない場合は空文字）、"source_title": 作品名（同空文字）、"confidence_percent": 確信度0-100の整数}）、\"mode_applied\"（\"standard\" または \"nsfw_dark\"）、\"adjustment_notes\"（日本語の調整メモ2〜3文。無修正が有効な場合はPixAIのプロンプト自動変換オフの案内を含める）、\"evidence_summary\"（任意。画像観察の根拠を日本語で短く1〜2文。例: 髪飾り・楽器形状・UI要素の有無など、判定の根拠になった観察点。根拠が薄い場合は空文字）。',
 (candLines.length ? '--- エンジンのキャラクター候補（照合材料。85%未満の候補名をそのまま採用しない） ---\n' + candLines.join('\n') : '--- エンジンのキャラクター候補: なし ---'),
 '--- エンジン作成プロンプト ---',
 req.prompt,
@@ -24343,7 +24349,7 @@ const ch = (data && (data.identified_character || data.character)) || {};
 const identified = (ch.is_identified && Number(ch.confidence_percent) >= 85 && ch.character_name)
 ? {name: String(ch.character_name), source: String(ch.source_title || ''), confidence: Number(ch.confidence_percent)}
 : null;
-return {prompt, negative, model: usedModel, uncertain: cleanStringArray(data && (data.uncertain_elements || data.uncertain)), identified, modeApplied: ((data.mode_applied || data.mode) === 'nsfw_dark') ? 'nsfw_dark' : 'standard', adjustmentNotes: pick('adjustment_notes','adjustmentNotes','notes'), log: history.join(' / ') + ' / finishReason: ' + finishReason};
+return {prompt, negative, model: usedModel, uncertain: cleanStringArray(data && (data.uncertain_elements || data.uncertain)), identified, modeApplied: ((data.mode_applied || data.mode) === 'nsfw_dark') ? 'nsfw_dark' : 'standard', adjustmentNotes: pick('adjustment_notes','adjustmentNotes','notes'), evidenceSummary: pick('evidence_summary','evidenceSummary','evidence'), log: history.join(' / ') + ' / finishReason: ' + finishReason};
 };
 setInterval(refresh, 600);
 refresh();
