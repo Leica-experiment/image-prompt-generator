@@ -30,9 +30,9 @@
 - 既定モデル: `gemini-3.8-flash`。選択肢は無料枠のFlash系のみ（`gemini-3.8-flash` / `gemini-3.6-flash` / `gemini-3.5-flash` / `gemini-3.5-flash-lite`）。有料モデルは追加しません。
 - 画像送信: 元画像からアスペクト比を維持して長辺1024px・JPEG品質0.85。
 - タイムアウト: 60秒。整形中は「整形を中止」ボタンで手動キャンセル可能（AbortController）。中止時はエンジン結果を表示します。
-- フォールバック: 選択モデルを基本1回だけ呼ぶ。429/503のときのみ、別の無料枠モデルで最大1回だけ再試行。タイムアウト・400・403等では他モデルへ連鎖しません。
-- `thinkingConfig` はモデル系列で出し分け: gemini-2.5系は `thinkingBudget: 0`、gemini-3系は `thinkingLevel: "minimal"`（thinkingBudgetは送らない）、未知の系列では送りません。
-- `safetySettings` は4カテゴリ（HARASSMENT / HATE_SPEECH / SEXUALLY_EXPLICIT / DANGEROUS_CONTENT）すべて `BLOCK_NONE`。400で弾かれた場合は指定を1つずつ外して同一モデルで再試行し、外した指定名を通信ログに明記します。
+- フォールバック: 選択モデルを基本1回だけ呼ぶ。429/503のときのみ、別の無料枠モデルで最大1回だけ再試行（切替先は同時混雑を避けるため軽量系優先: 3.8→3.5-flash-lite、3.6→3.5-flash-lite、3.5→3.5-flash-lite、3.5-flash-lite→3.5-flash）。タイムアウト・400・403等では他モデルへ連鎖しません。
+- `thinkingConfig` はモデル系列で出し分け: `gemini-3.8-flash` では送りません（実機ログで400の原因と判明）。gemini-2.5系は `thinkingBudget: 0`、その他のgemini-3系は `thinkingLevel: "minimal"`（thinkingBudgetは送らない）、未知の系列では送りません。
+- `safetySettings` は4カテゴリ（HARASSMENT / HATE_SPEECH / SEXUALLY_EXPLICIT / DANGEROUS_CONTENT）すべて `BLOCK_NONE`。400で弾かれた場合は `thinkingConfig` → `safetySettings` → `responseSchema` の順に1つずつ外して同一モデルで再試行し、外した指定名と `error.message`（先頭120文字、キーは伏せる）を通信ログに明記します。
 - 通信ログ: 生成開始時のボタン名・添付枚数・モデル名・APIキー有無、HTTPステータス、200本文の文字数とJSONパース成否、finishReason、モデル切替履歴を画面ステータスと整形注記に出力します。APIキー自体は出力しません。
 
 ### 出力スキーマ（Gemini整形の返答）
@@ -68,7 +68,7 @@
 ## 既知の課題・未確認事項
 
 - 実機iPhone・実キーでの整形品質（キャラ特定85%判定、誤タグ修正、NSFW限定発動、追加指示の反映精度）は確認中。
-- `thinkingLevel: "minimal"` が `gemini-3.8-flash` に実際に通るかは実機ログ待ち。弾かれても自動で外して再試行し、通信ログに残ります。
+- `gemini-3.8-flash` では `thinkingConfig` が400の原因だったため送信を停止済み。その他の3系で `thinkingLevel: "minimal"` が通るかは実機ログ待ち。弾かれても自動で外して再試行し、通信ログに残ります。
 - 60秒以内に整形が返るか、キャンセルボタンの押しやすさは実機確認待ち。
 - エンジン側のキャラ判定は登録391人・候補80%以上・自動確定85%以上（変更時は要相談）。
 
