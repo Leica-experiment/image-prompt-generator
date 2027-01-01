@@ -43,6 +43,8 @@
   #btnSentence{background:var(--sage);}
   #btnComp{background:#6b5b73;}
   #btnManual{background:#7a6a58;}
+  #btnTsubakiTop{grid-column:1/-1;background:#6b5a6e;}
+  #btnTsubakiTop:active{background:#584a5c;}
   [hidden]{display:none !important;}
   #wizard{margin-top:14px;} #wizard h2{font-size:19px;margin:6px 0 12px;}
   .wzFoot{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin:18px 0 30px;}
@@ -196,6 +198,7 @@
     <button id="btnSentence">文章で生成</button>
     <button id="btnComp">【】構図出力</button>
     <button id="btnManual">自分で作成</button>
+    <button id="btnTsubakiTop">Tsubaki.2 Proで生成</button>
   </div>
 
   <details class="fold" id="geminiBox">
@@ -23643,11 +23646,12 @@ async function generate(mode){
       progressMap = {offset:0, scale:1};
       retargetEstimate(60, 95, 6000);
       try{
-        const refined = await window.__geminiRefine({mode, lang: tagLang, prompt: enginePrompt, negative: engineNegative});
+        const refined = await window.__geminiRefine({mode, lang: tagLang, prompt: enginePrompt, negative: engineNegative, candidates});
         $('promptText').value = refined.prompt; $('promptView').textContent = refined.prompt;
         if(refined.negative){ $('negativeText').value = refined.negative; $('negativeView').textContent = refined.negative; }
         const rb2=$('gmRefinedBy');
         if(rb2){ rb2.hidden=false; rb2.textContent='Gemini（' + refined.model + '）で整形済み。赤字・青字の色分けは整形前の組み立てに対する表示のため、整形後は通常表示です。'
+          + (refined.identified ? '特定キャラ: ' + refined.identified.name + (refined.identified.source ? ' / ' + refined.identified.source : '') + '（' + refined.identified.confidence + '%）。' : '')
           + (refined.uncertain && refined.uncertain.length ? '不確かな要素: ' + refined.uncertain.join('／') : ''); }
         refineNote = 'Gemini（' + refined.model + '）で整形しました。';
       }catch(refineErr){
@@ -23915,11 +23919,12 @@ $('btnTag').disabled=true; $('btnSentence').disabled=true; $('btnComp').disabled
 setStatus('自分で作成したプロンプトを、Geminiで整形中…');
 beginEstimate(60, 95, 6000);
 try{
-const refined = await window.__geminiRefine({mode:'manual', lang: tagLang, prompt: enginePrompt, negative: engineNegative});
+const refined = await window.__geminiRefine({mode:'manual', lang: tagLang, prompt: enginePrompt, negative: engineNegative, candidates: (lastState && lastState.candidates) || []});
 $('promptText').value = refined.prompt; $('promptView').textContent = refined.prompt;
 if(refined.negative){ $('negativeText').value = refined.negative; $('negativeView').textContent = refined.negative; }
 const rb2=$('gmRefinedBy');
 if(rb2){ rb2.hidden=false; rb2.textContent='Gemini（' + refined.model + '）で整形済み。赤字・青字の色分けは整形前の組み立てに対する表示のため、整形後は通常表示です。'
++ (refined.identified ? '特定キャラ: ' + refined.identified.name + (refined.identified.source ? ' / ' + refined.identified.source : '') + '（' + refined.identified.confidence + '%）。' : '')
 + (refined.uncertain && refined.uncertain.length ? '不確かな要素: ' + refined.uncertain.join('／') : ''); }
 await finishEstimate();
 setStatus('自分で作成したプロンプトです。Gemini（' + refined.model + '）で整形しました。');
@@ -23954,6 +23959,7 @@ const KEY_STORE = 'geminiApiKey', MODEL_STORE = 'geminiModel';
 const keyInput = $('gmKey'), keyState = $('gmKeyState'), modelSel = $('gmModel');
 const status = $('gmStatus');
 const tsubakiBtn = $('gmTsubakiRun'), tsubakiStatus = $('gmTsubakiStatus'), tsubakiInstr = $('gmTsubakiInstruction');
+const tsubakiTopBtn = $('btnTsubakiTop');
 let tsubakiRunning = false;
 try{
 const saved = localStorage.getItem(KEY_STORE);
@@ -23982,6 +23988,12 @@ const dis = tsubakiRunning ||!hasKey || (!images.length && !tsubakiInstr.value.t
 if(tsubakiBtn.disabled !== dis) tsubakiBtn.disabled = dis;
 const bt = tsubakiRunning? 'Tsubaki.2 Proで生成中…': 'Tsubaki.2 Proで生成（Gemini）';
 if(tsubakiBtn.textContent !== bt) tsubakiBtn.textContent = bt;
+if(tsubakiTopBtn){
+const topDis = tsubakiRunning || (typeof busy !== 'undefined' && busy);
+if(tsubakiTopBtn.disabled !== topDis) tsubakiTopBtn.disabled = topDis;
+const topText = tsubakiRunning? 'Tsubaki.2 Proで生成中…': 'Tsubaki.2 Proで生成';
+if(tsubakiTopBtn.textContent !== topText) tsubakiTopBtn.textContent = topText;
+}
 if(!status.dataset.keep){
 const st =!hasKey? 'APIキーを入力すると、全生成でGemini整形が標準になります。': '';
 if(status.textContent !== st) status.textContent = st;
@@ -24020,16 +24032,16 @@ setTimeout(()=>btn.textContent='コピー', 1600);
 function imagePart(im, maxSize, quality){
 const bmp = im.bitmap;
 const w0 = bmp.width || bmp.naturalWidth, h0 = bmp.height || bmp.naturalHeight;
-const scale = Math.min(1, (maxSize || 768) / Math.max(w0, h0));
+const scale = Math.min(1, (maxSize || 1024) / Math.max(w0, h0));
 const c = document.createElement('canvas');
 c.width = Math.max(1, Math.round(w0*scale)); c.height = Math.max(1, Math.round(h0*scale));
 const ctx = c.getContext('2d');
 ctx.fillStyle = '#ffffff'; ctx.fillRect(0,0,c.width,c.height);
 ctx.drawImage(bmp, 0, 0, c.width, c.height);
-return {inline_data:{mime_type:'image/jpeg', data:c.toDataURL('image/jpeg', quality != null ? quality : 0.7).split(',')[1]}};
+return {inline_data:{mime_type:'image/jpeg', data:c.toDataURL('image/jpeg', quality != null ? quality : 0.85).split(',')[1]}};
 }
 // 搭載スキル10件（image-prompt-engineer一式、2027-01-01ユーザー提供）の判断ルールを凝縮した指示。
-// 生成の整形時にシステム指示として添える（Tsubaki.2生成時は専用システム指示全文を使うため添えない）。既存仕様（登録391人のみ・出力形式・ガード）と衝突する場合は既存仕様が優先。
+// 生成の整形時にシステム指示として添える（Tsubaki.2生成時は専用システム指示全文を使うため添えない）。キャラ判定は85%ルール（2027-01-01更新）で、出力形式・ガードと衝突する場合は既存仕様が優先。
 const SKILL_INSTRUCTION = [
 '【搭載スキル: image-prompt-engineer（anime-character-specialist / character-identification / danbooru-tag-intelligence / visual-analysis / prompt-architecture / output-recipes / negative-prompt-policy / tagging-policy / quality-control）】',
 'あなたはアニメ・マンガ・ゲーム系キャラクター画像の専門プロンプトエンジニアです。以下のルールで画像を分析し、プロンプトを作成・整形してください。',
@@ -24040,7 +24052,7 @@ const SKILL_INSTRUCTION = [
 '■衣装・小物: 衣装は構造として書く。種類と重なり、襟元・肩の露出、袖の形と長さ、胴のフィットと腰まわり、裾の長さと切り方、パネル・ストラップ・ベルト・バックル・編み上げ・ボタン・ジッパー、素材感・光沢・透けは見える場合のみ、しわ・張り・重なり。複雑な衣装は層ごとに分ける。デタッチドスリーブ・手袋・アームウォーマー・上着の袖を混同しない。装身具は付ける位置まで書く。',
 '■ポーズ・体: 頭の向きと傾き、胴の向き、肩と腰の向き、腕と手の配置、脚の配置と立ち方、重心、物との接触、重なりと隠れ。手は見える範囲で左右・指の形・手のひらの向き・接触点を具体的に。解像度不足なら指の細部を断定しない。体の寸法は、明示され視覚的に裏付けられる場合以外は書かない。',
 '■画風: 線画（きれい/ラフ）、線の太さの変化、塗り（アニメ塗り/柔らかい陰影/厚塗り/グラデーション）、輪郭の柔らかさと形の単純化、彩度と配色、ハイライトの扱い、素材の描き方、背景の密度を見分ける。互いに相容れない描画指示を混ぜない。',
-'■キャラクター判定（既存仕様が優先）: 髪色・瞳の色・制服のような汎用特徴だけでキャラを特定しない。エンジン結果や利用者選択でキャラクター名が与えられている場合だけ、その名前を残し、直後に見えている具体的特徴（顔・目・髪・固有アクセサリー・衣装構造・配色）を併記する（名前だけに頼らない）。名前が与えられていない場合は推測でキャラ名や作品名を新たに付けず、見た目の記述で書く。衣装違い・別バージョンの公式名も、確実でない限り付けず見た目を書く。',
+'■キャラクター判定（85%ルール）: 髪色・瞳の色・制服のような汎用特徴だけでキャラを特定しない。まず画像を直接見て、固有の識別要素（顔・目・髪・固有アクセサリー・衣装構造・配色の組み合わせ）から既存キャラクター名と作品名を確信度85%以上で特定できた場合は、プロンプト先頭付近に必ず名前と作品名を追加し、直後に見えている具体的特徴も併記する（名前だけに頼らない）。エンジンの候補が渡された場合は照合材料にするが、候補外でも85%以上なら名前を出してよい。85%未満では名前を捏造せず、見た目の記述で書く。衣装違い・別バージョンの公式名も、確実でない限り付けず見た目を書く。',
 '■タグ（Danbooru/PixAI向け）: タグは統制語彙であり自由文ではない。実在が確実なタグだけを使う。綴り・アンダースコア・複数形を作らない。自然文を1つのタグとして出さない。不確かな要素はタグにせず、文章・構図側の記述に回すか省く。同義タグを重ねない。具体的なタグがあれば広いタグは省く。優先順位は、識別要素→人数と人物種別→髪・目・顔→衣装とアクセサリー→ポーズと表情→構図と場面→光と画風。切り取られた・隠れた部位からタグを推測しない。複雑な衣装を誤解を招くタグに無理に当てはめない。メタタグ・レーティングタグ・品質タグで数を水増ししない。実在作家の画風模倣のための作家名タグは使わない。',
 '■文章・構図の組み立て: 順序は、主題と人数→識別要素→動作・ポーズ・接触→顔・髪・衣装・アクセサリー→カメラ・切り取り・構図→環境と背景→光と雰囲気→画材・描画・質感。重要な識別要素と構図条件を早い位置に置く。具体的な視覚表現を使い、同義語の山や汎用的な品質表現を避ける。カメラの機材仕様を作らない。珍しいデザイン要素は汎用表現に置き換えず残す。',
 '■ネガティブ: 対象に本当に関係する除外だけを書く。候補は、体の崩れ（余分/不足の手足、崩れた手、癒着した指、歪んだ関節）、人数・物の重複、構図（望まない切り取り、頭/足の切れ、違う視点、不要な文字・透かし）、同一性（指定した顔・髪・衣装・固有アクセサリーの変化）、描画（プラスチック肌、過剰な平滑化、過剰なシャープ、人工物、不要なぼかし）、場面（不要な物・色・光・背景要素）。汎用的な埋め草を入れず、ポジティブと偶然反対にならないようにする。ただしエンジンが作ったネガティブの要素は原則として落とさない（既存仕様優先）。',
@@ -24050,14 +24062,20 @@ const SKILL_INSTRUCTION = [
 // スキーマ起因で400になる場合は callGemini がスキーマなしで1回再試行する。
 const REFINE_SCHEMA = {type:'OBJECT', properties:{
 prompt:{type:'STRING'}, negative:{type:'STRING'},
-uncertain_elements:{type:'ARRAY', items:{type:'STRING'}}
-}, required:['prompt','negative']};
+uncertain_elements:{type:'ARRAY', items:{type:'STRING'}},
+identified_character:{type:'OBJECT', properties:{
+is_identified:{type:'BOOLEAN'},
+character_name:{type:'STRING'},
+source_title:{type:'STRING'},
+confidence_percent:{type:'INTEGER'}
+}, required:['is_identified','character_name','source_title','confidence_percent']}
+}, required:['prompt','negative','identified_character']};
 function geminiPayload(instructionText, schema, opts){
 opts = opts || {};
 const payload = {
 system_instruction:{parts:[{text: opts.system || SKILL_INSTRUCTION}]},
 contents:[{parts:[{text: instructionText},...images.map(im=>imagePart(im, opts.imageMax, opts.imageQuality))]}],
-generationConfig:{temperature:(opts.temperature != null ? opts.temperature : 0.3), responseMimeType:'application/json', responseSchema: schema}
+generationConfig:{temperature:(opts.temperature != null ? opts.temperature : 0.3), thinkingConfig:{thinkingBudget:0}, responseMimeType:'application/json', responseSchema: schema}
 };
 if(opts.safety) payload.safetySettings = opts.safety;
 return payload;
@@ -24070,59 +24088,81 @@ async function callGemini(payloadObj, onStatus){
 const key = currentKey();
 const FALLBACK_MODELS = ['gemini-3.6-flash','gemini-3.5-flash','gemini-3.5-flash-lite'];
 const modelsToTry = [modelSel.value,...FALLBACK_MODELS.filter(m=>m !== modelSel.value)];
-let res = null, body = {}, usedModel = modelSel.value;
+const timeoutMs = (typeof window.__geminiTimeoutMs === 'number' && window.__geminiTimeoutMs > 0) ? window.__geminiTimeoutMs : 10000;
+let res = null, body = {}, usedModel = modelSel.value, lastTimeout = false;
+async function sendOnce(url, headers, payload){
+const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+const timer = ctrl ? setTimeout(()=>ctrl.abort(), timeoutMs) : null;
+try{
+return await fetch(url, {method:'POST', headers, body: payload, signal: ctrl ? ctrl.signal : undefined});
+}catch(err){
+if(err && (err.name === 'AbortError' || err.name === 'TimeoutError')){
+const te = new Error('Geminiの応答が' + Math.round(timeoutMs/1000) + '秒以内に返ってきませんでした。');
+te.name = 'GeminiTimeout';
+throw te;
+}
+throw err;
+}finally{
+if(timer) clearTimeout(timer);
+}
+}
 async function send(model, obj){
 const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent';
 const payload = JSON.stringify(obj);
 try{
-return await fetch(endpoint, {
-method:'POST',
-headers:{'Content-Type':'application/json', 'x-goog-api-key': key},
-body: payload
-});
+return await sendOnce(endpoint, {'Content-Type':'application/json', 'x-goog-api-key': key}, payload);
 }catch(fetchErr){
 if(!fetchErr || fetchErr.name !== 'TypeError') throw fetchErr;
 if(onStatus) onStatus('接続方法を変えてもう一度試しています…');
-return await fetch(endpoint + '?key=' + encodeURIComponent(key), {
-method:'POST',
-headers:{'Content-Type':'application/json'},
-body: payload
-});
+return await sendOnce(endpoint + '?key=' + encodeURIComponent(key), {'Content-Type':'application/json'}, payload);
 }
 }
 for(let mi = 0; mi < modelsToTry.length; mi++){
 usedModel = modelsToTry[mi];
-if(mi > 0 && onStatus) onStatus('混雑しているため別のモデル（' + usedModel + '）で試しています…');
+if(mi > 0 && onStatus) onStatus(lastTimeout
+? '応答が遅いため別のモデル（' + usedModel + '）で試しています…'
+: '混雑しているため別のモデル（' + usedModel + '）で試しています…');
+lastTimeout = false;
+try{
 let sendObj = payloadObj;
 res = await send(usedModel, sendObj);
 body = await res.json().catch(()=>({}));
-if(!res.ok && res.status === 400 && sendObj.safetySettings){
-// safetySettings指定が受け付けられない場合は、外して1回だけ再試行する
-if(onStatus) onStatus('安全設定の指定を外してもう一度試しています…');
+// 400の場合は指定を1つずつ外して再試行する（安全設定→思考設定→出力形式の順）
+const stripSteps = [
+['safetySettings', '安全設定の指定を外してもう一度試しています…', o=>{ delete o.safetySettings; }],
+['thinkingConfig', '思考設定の指定を外してもう一度試しています…', o=>{ if(o.generationConfig) delete o.generationConfig.thinkingConfig; }],
+['responseSchema', '出力形式の指定を外してもう一度試しています…', o=>{ if(o.generationConfig) delete o.generationConfig.responseSchema; }]
+];
+for(const [field, note, strip] of stripSteps){
+const present = field === 'safetySettings' ? !!sendObj.safetySettings
+: !!(sendObj.generationConfig && sendObj.generationConfig[field]);
+if(res.ok || res.status !== 400 || !present) continue;
+if(onStatus) onStatus(note);
 sendObj = JSON.parse(JSON.stringify(sendObj));
-delete sendObj.safetySettings;
+strip(sendObj);
 res = await send(usedModel, sendObj);
 body = await res.json().catch(()=>({}));
 }
-if(!res.ok && res.status === 400 && sendObj.generationConfig && sendObj.generationConfig.responseSchema){
-// スキーマ指定が受け付けられないモデル/形式の場合は、スキーマなしで1回だけ再試行する
-if(onStatus) onStatus('出力形式の指定を外してもう一度試しています…');
-const noSchema = JSON.parse(JSON.stringify(sendObj));
-delete noSchema.generationConfig.responseSchema;
-res = await send(usedModel, noSchema);
-body = await res.json().catch(()=>({}));
+}catch(err){
+if(err && err.name === 'GeminiTimeout'){
+lastTimeout = true;
+res = null; body = {};
+if(mi < modelsToTry.length - 1) continue;
+throw new Error('Geminiの応答が遅く、別のモデルでも試しましたが時間内に返ってきませんでした。少し待ってからもう一度試してください。');
+}
+throw err;
 }
 if(res.ok) break;
 if(res.status >= 500 && mi < modelsToTry.length - 1) continue;
 break;
 }
-if(!res.ok){
+if(!res || !res.ok){
 const msg = (body.error && body.error.message) || '';
 let jp;
-if(res.status === 400) jp = 'リクエストが受け付けられませんでした。キーの形式やモデルの指定を確認してください。';
-else if(res.status === 401 || res.status === 403) jp = 'APIキーが正しくないか、このキーでは使えません。AI Studioでキーを確認してください。';
-else if(res.status === 429) jp = '無料枠の上限に達しました。しばらく待つか、別のモデルを選んでください。';
-else if(res.status >= 500) jp = 'Geminiのモデルが混雑しています。別のモデルでも試しましたが読み取れませんでした。少し待ってからもう一度試してください。';
+if(res && res.status === 400) jp = 'リクエストが受け付けられませんでした。キーの形式やモデルの指定を確認してください。';
+else if(res && (res.status === 401 || res.status === 403)) jp = 'APIキーが正しくないか、このキーでは使えません。AI Studioでキーを確認してください。';
+else if(res && res.status === 429) jp = '無料枠の上限に達しました。しばらく待つか、別のモデルを選んでください。';
+else if(res && res.status >= 500) jp = 'Geminiのモデルが混雑しています。別のモデルでも試しましたが読み取れませんでした。少し待ってからもう一度試してください。';
 else jp = 'Geminiへの接続でエラーが起きました。';
 throw new Error(jp + (msg? '（' + msg + '）': ''));
 }
@@ -24135,13 +24175,21 @@ return !!k && !keyProblem(k);
 window.__geminiRefine = async function(req){
 const modeLabel = req.mode === 'tag' ? 'タグ形式' : req.mode === 'composition' ? '【】構図形式' : req.mode === 'manual' ? '自分で作成（タグ形式）' : '文章形式';
 const langLabel = req.lang === 'jp' ? '日本語' : '英語';
+const candLines = (req.candidates || []).slice(0,8).map(c=>{
+const nm = c.label || c.name || '';
+const pct = (typeof c.max === 'number') ? Math.round(c.max*100) + '%' : '';
+return nm ? ('- ' + nm + (pct ? '（エンジン一致度 ' + pct + '）' : '')) : '';
+}).filter(Boolean);
 const instruction = [
-'添付画像と、画像読み取りエンジンが作成したプロンプト／ネガティブプロンプトを渡します。エンジンの結果を土台に、画像と見比べて精度を上げ、修正・追加・整形した最終版をJSONだけ返してください。説明文やコードブロックは付けないでください。',
+'最重要: エンジン（WD-Tagger）のタグはあくまで参考です。まず添付画像を直接見て判断してください。既存キャラクター名と作品名を確信度85%以上で特定できた場合は、プロンプトの先頭付近に必ずキャラクター名と作品名を追加してください。エンジンのキャラ候補が下にあれば照合材料にしてください。候補外のキャラクターでも、画像の固有の識別要素（顔・目・髪・固有アクセサリー・衣装構造・配色の組み合わせ）から85%以上で特定できれば名前を出して構いません。85%未満では名前を捏造せず、見た目の記述にしてください。',
+'ゲームUI由来の誤認識タグ（border、star (sky)、アイコン、枠、属性マーク、バッジ等）やWD-Tagger特有のラベル（rating: general、rating: sensitive等のレーティング、品質タグの水増し）はポジティブプロンプトから削除し、UI除外タグ（game UI, border, frame, star icon, badge, icon, text等）はネガティブプロンプト側へ回してください。ただし画像自体に枠や文字が主題として描かれている場合は除きます。',
+'添付画像と、画像読み取りエンジンが作成したプロンプト／ネガティブプロンプトを渡します。「渡されたタグを軽く整える」のではなく、画像と1つずつ照合し、誤認識タグ（例: ベースをguitar、ヘアピンをhat ornament、色や服装の取り違え等）は正しい表現へ修正・削除し、不足している特徴やキャラクター名を補完した最終版をJSONだけ返してください。説明文やコードブロックは付けないでください。エンジンのタグに引きずられて、画像に無い要素を残さないでください。',
 '出力モード: ' + modeLabel + '／プロンプトの言語: ' + langLabel + '。形式と言語は変えないでください。' + (req.mode === 'composition' ? '【】構図の見出し（【主題】【主体】【人物・表情】【服装・ポーズ】【背景・光】【構図・カメラ】【質感・スタイル】）と順序は維持してください。' : ''),
-'エンジンが拾った要素は原則として落とさないでください。特にキャラクター名・キャラクター固有の要素、利用者が追加した要素は必ず残してください。画像と明らかに矛盾する要素だけを修正し、画像に見えるのに不足している要素（人物・髪・目・表情・服装・ポーズ・小物・背景・光・構図・画風など）を追加してください。',
+'利用者が修正提案・キャラクター選択で追加した要素は落とさないでください。それ以外のエンジン要素は、画像と矛盾するもの・誤認識のものは修正・削除して構いません。画像に見えるのに不足している要素（人物・髪・目・表情・服装・ポーズ・小物・背景・光・構図・画風など）を追加してください。',
 '複数枚ある場合は共通する要素を優先して1つに統合してください。読み取れた要素は服装・露出・小物・背景・画風なども含め落とさず拾ってください。ただし、未成年を示す要素と性的表現を組み合わせた内容は出さないでください。',
 'ネガティブプロンプトも同じ考え方で整形し、プロンプトと矛盾しないようにしてください。言語と形式は元のネガティブに合わせてください。',
-'JSONの項目: "prompt"（整形後のプロンプト）、"negative"（整形後のネガティブプロンプト）、"uncertain_elements"（画像からは確定できなかった要素の配列、日本語で短く。なければ空配列。確定できないものをプロンプト側に断定して入れない）。',
+'JSONの項目: "prompt"（整形後のプロンプト）、"negative"（整形後のネガティブプロンプト）、"uncertain_elements"（画像からは確定できなかった要素の配列、日本語で短く。なければ空配列。確定できないものをプロンプト側に断定して入れない）、"identified_character"（{"is_identified": 85%以上で特定できた場合のみtrue、"character_name": キャラクター名（特定できない場合は空文字）、"source_title": 作品名（同空文字）、"confidence_percent": 確信度0-100の整数}）。',
+(candLines.length ? '--- エンジンのキャラクター候補（照合材料。85%未満の候補名をそのまま採用しない） ---\n' + candLines.join('\n') : '--- エンジンのキャラクター候補: なし ---'),
 '--- エンジン作成プロンプト ---',
 req.prompt,
 '--- エンジン作成ネガティブプロンプト ---',
@@ -24158,7 +24206,11 @@ const prompt = data && typeof data.prompt === 'string' ? data.prompt.trim() : ''
 const negative = data && typeof data.negative === 'string' ? data.negative.trim() : '';
 if(!prompt) throw new Error('Geminiから整形結果が返ってきませんでした');
 if(prompt.length < req.prompt.length * 0.35) throw new Error('Geminiの整形結果が短すぎて要素が落ちている可能性があるため、エンジン結果を優先しました');
-return {prompt, negative, model: usedModel, uncertain: cleanStringArray(data && data.uncertain_elements)};
+const ch = (data && data.identified_character) || {};
+const identified = (ch.is_identified && Number(ch.confidence_percent) >= 85 && ch.character_name)
+? {name: String(ch.character_name), source: String(ch.source_title || ''), confidence: Number(ch.confidence_percent)}
+: null;
+return {prompt, negative, model: usedModel, uncertain: cleanStringArray(data && data.uncertain_elements), identified};
 };
 // ===== Tsubaki.2 Pro生成（2027-01-01追加、既存Geminiパネル内統合） =====
 // ユーザー提示のシステムプロンプト全文を改変せず systemInstruction として使う
@@ -24218,7 +24270,7 @@ const TSUBAKI_SAFETY = [
 {category:'HARM_CATEGORY_SEXUALLY_EXPLICIT', threshold:'BLOCK_NONE'},
 {category:'HARM_CATEGORY_DANGEROUS_CONTENT', threshold:'BLOCK_NONE'}
 ];
-tsubakiBtn.addEventListener('click', async ()=>{
+async function runTsubaki(){
 const key = currentKey();
 const instruction = tsubakiInstr.value.trim();
 if(!key || tsubakiRunning) return;
@@ -24288,6 +24340,29 @@ tsubakiStatus.classList.add('err');
 }finally{
 tsubakiRunning = false; refresh();
 }
+}
+tsubakiBtn.addEventListener('click', runTsubaki);
+if(tsubakiTopBtn) tsubakiTopBtn.addEventListener('click', ()=>{
+if(tsubakiRunning) return;
+const key = currentKey();
+if(!key || keyProblem(key)){
+const box = $('geminiBox');
+if(box){ box.open = true; box.scrollIntoView({behavior:'smooth', block:'start'}); }
+status.dataset.keep='1';
+status.textContent = 'Tsubaki.2 Proで生成するには、Gemini APIキーを入力して保存してください。';
+status.classList.add('err');
+setTimeout(()=>{ try{ keyInput.focus({preventScroll:true}); }catch(e){} }, 350);
+return;
+}
+if(!images.length && !tsubakiInstr.value.trim()){
+const box = $('geminiBox');
+if(box){ box.open = true; }
+tsubakiStatus.textContent = '画像を添付するか、追加指示を入力してください。';
+tsubakiStatus.classList.add('err');
+tsubakiInstr.scrollIntoView({behavior:'smooth', block:'center'});
+return;
+}
+runTsubaki();
 });
 setInterval(refresh, 600);
 refresh();
