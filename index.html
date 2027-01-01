@@ -54,7 +54,9 @@
   #btnSentence:active{background:var(--sage-dark);}
   .buttons button:disabled{opacity:.45; cursor:default;}
   #status{color:var(--muted); font-size:13px; min-height:22px; margin:8px 2px 0;}
-  #barWrap{height:8px; background:var(--panel2); border:1px solid var(--border); border-radius:999px; overflow:hidden; display:none; margin-top:6px;}
+  #barRow{display:none; align-items:center; gap:10px; margin-top:6px;}
+  #barWrap{flex:1; height:8px; background:var(--panel2); border:1px solid var(--border); border-radius:999px; overflow:hidden;}
+  #barPct{flex:none; min-width:42px; text-align:right; color:var(--muted); font-size:13px; font-variant-numeric:tabular-nums;}
   #bar{height:100%; width:0%; background:var(--clay); transition:width .2s;}
   .out{margin-top:20px; background:var(--panel); border:1px solid var(--border); border-radius:16px; padding:16px;}
   .out h2{font-size:15px; margin:0 0 8px; display:flex; justify-content:space-between; align-items:center;}
@@ -263,7 +265,7 @@
     </div>
   </div>
   <p id="status"></p>
-  <div id="barWrap"><div id="bar"></div></div>
+  <div id="barRow"><div id="barWrap"><div id="bar"></div></div><span id="barPct"></span></div>
 
   <details class="fold" id="outPrompt" hidden open>
     <summary><span id="promptTitle">プロンプト</span> <button class="copy" data-copy="promptText">コピー</button></summary>
@@ -341,16 +343,71 @@
 <script type="module">
 const $ = id => document.getElementById(id);
 const drop = $('drop'), fileInput = $('file'), previews = $('previews'), dropHint = $('dropHint');
-const statusEl = $('status'), barWrap = $('barWrap'), bar = $('bar');
+const statusEl = $('status'), barRow = $('barRow'), barWrap = $('barWrap'), bar = $('bar'), barPct = $('barPct');
 let images = []; // {file, url, bitmap}
 let busy = false;
 
 function setStatus(t){ statusEl.textContent = t; }
-function setProgress(ratio){
-  if(ratio == null){ barWrap.style.display='none'; bar.style.width='0%'; return; }
-  barWrap.style.display='block';
-  bar.style.width = Math.round(ratio*100) + '%';
+// 進捗表示: バー幅とパーセンテージ数値を連動させる。
+// Gemini APIは進捗を返さないため、整形中は経過時間ベースの推定値
+// （開始値から緩やかに増え、95%で頭打ち、完了時に100%）を表示する。
+let progressValue = 0;          // 現在表示中の%（0-100）
+let progressMap = {offset:0, scale:1}; // エンジン側の0-1進捗を全体の%へ写す
+let estimate = null;            // {from, cap, tau, start, onTick, timer}
+function renderProgress(pct){
+  progressValue = Math.max(0, Math.min(100, pct));
+  barRow.style.display = 'flex';
+  bar.style.width = Math.floor(progressValue) + '%';
+  barPct.textContent = Math.floor(progressValue) + '%';
 }
+function setProgress(ratio){
+  if(ratio == null){ barRow.style.display='none'; bar.style.width='0%'; barPct.textContent=''; progressValue=0; return; }
+  const pct = (progressMap.offset + Math.max(0, Math.min(1, ratio)) * progressMap.scale) * 100;
+  renderProgress(Math.max(pct, estimate ? progressValue : 0));
+}
+function estimateTick(){
+  if(!estimate) return;
+  const elapsed = Date.now() - estimate.start;
+  const v = estimate.cap - (estimate.cap - estimate.from) * Math.exp(-elapsed / estimate.tau);
+  renderProgress(Math.max(progressValue, Math.min(estimate.cap, v)));
+  if(estimate.onTick) estimate.onTick(Math.floor(progressValue));
+}
+function beginEstimate(from, cap, tau, onTick){
+  stopEstimate();
+  estimate = {from, cap, tau, start:Date.now(), onTick:onTick||null, timer:null};
+  renderProgress(Math.max(progressValue, from));
+  if(estimate.onTick) estimate.onTick(Math.floor(progressValue));
+  estimate.timer = setInterval(estimateTick, 150);
+}
+function retargetEstimate(minFrom, cap, tau){
+  if(!estimate){ beginEstimate(minFrom, cap, tau); return; }
+  estimate.from = Math.max(progressValue, minFrom);
+  estimate.cap = cap; estimate.tau = tau; estimate.start = Date.now();
+  renderProgress(estimate.from);
+  if(estimate.onTick) estimate.onTick(Math.floor(progressValue));
+}
+function stopEstimate(){
+  if(estimate && estimate.timer) clearInterval(estimate.timer);
+  estimate = null;
+}
+async function finishEstimate(){
+  stopEstimate();
+  progressMap = {offset:0, scale:1};
+  renderProgress(100);
+  await new Promise(r=>setTimeout(r, 400));
+}
+function failEstimate(){
+  stopEstimate();
+  progressMap = {offset:0, scale:1};
+  setProgress(null);
+}
+window.__beginEstimate = beginEstimate;
+window.__retargetEstimate = retargetEstimate;
+window.__finishEstimate = finishEstimate;
+window.__failEstimate = failEstimate;
+window.__setEstimateBase = function(base){
+  if(estimate){ estimate.base = base; if(estimate.onTick) estimate.onTick(Math.floor(progressValue)); }
+};
 
 async function addFiles(fileList){
   const files = [...fileList].filter(f => f.type.startsWith('image/'));
@@ -23496,6 +23553,9 @@ async function generate(mode){
   $('btnTag').disabled = true; $('btnSentence').disabled = true; $('btnComp').disabled = true;
   $('outPrompt').hidden = true; $('outJp').hidden = true; $('outNegative').hidden = true; $('editBox').hidden = true; $('plansBox').hidden = true;
   setStatus('エンジンで' + (mode === 'tag' ? 'タグ形式' : mode === 'composition' ? '【】構図' : '文章形式') + 'を生成しています…');
+  const refineWillRun = !!(window.__geminiRefineEnabled && window.__geminiRefineEnabled());
+  progressMap = {offset:0, scale: refineWillRun ? 0.6 : 0.95};
+  beginEstimate(5, refineWillRun ? 55 : 90, 5000);
   const rb=$('gmRefinedBy'); if(rb){ rb.hidden=true; rb.textContent=''; }
   try{
     const threshold = 0.08; // タグ出力は常に最大
@@ -23542,11 +23602,13 @@ async function generate(mode){
     renderCandidates();
     renderOutput();
     let refineNote = '';
-    if(!(window.__geminiRefineEnabled && window.__geminiRefineEnabled())){
+    if(!refineWillRun){
       refineNote = 'Gemini整形はAPIキー未入力のため行っていません。Geminiパネルでキーを入力すると、全生成で標準整形されます。エンジンの結果を表示しています。';
     } else {
       const enginePrompt = $('promptText').value, engineNegative = $('negativeText').value;
       setStatus('エンジン生成が終わりました。Geminiで整形中…');
+      progressMap = {offset:0, scale:1};
+      retargetEstimate(60, 95, 6000);
       try{
         const refined = await window.__geminiRefine({mode, lang: tagLang, prompt: enginePrompt, negative: engineNegative});
         $('promptText').value = refined.prompt; $('promptView').textContent = refined.prompt;
@@ -23560,6 +23622,7 @@ async function generate(mode){
       }
     }
 
+    await finishEstimate();
     const body = $('detailBody'); body.innerHTML = '';
     results.forEach((r,i)=>{
       const div = document.createElement('div'); div.className='perimg';
@@ -23599,6 +23662,7 @@ async function generate(mode){
     $('outPrompt').scrollIntoView({behavior:'smooth', block:'start'});
   }catch(e){
     console.error(e);
+    failEstimate();
     setStatus('読み込みに失敗しました。通信環境を確認して、もう一度試してください。（' + (e.message || e) + '）');
   }finally{
     busy = false;
@@ -23816,6 +23880,7 @@ if(window.__geminiRefineEnabled && window.__geminiRefineEnabled() && enginePromp
 busy=true;
 $('btnTag').disabled=true; $('btnSentence').disabled=true; $('btnComp').disabled=true; $('btnManual').disabled=true;
 setStatus('自分で作成したプロンプトを、Geminiで整形中…');
+beginEstimate(60, 95, 6000);
 try{
 const refined = await window.__geminiRefine({mode:'manual', lang: tagLang, prompt: enginePrompt, negative: engineNegative});
 $('promptText').value = refined.prompt; $('promptView').textContent = refined.prompt;
@@ -23823,15 +23888,21 @@ if(refined.negative){ $('negativeText').value = refined.negative; $('negativeVie
 const rb2=$('gmRefinedBy');
 if(rb2){ rb2.hidden=false; rb2.textContent='Gemini（' + refined.model + '）で整形済み。赤字・青字の色分けは整形前の組み立てに対する表示のため、整形後は通常表示です。'
 + (refined.uncertain && refined.uncertain.length ? '不確かな要素: ' + refined.uncertain.join('／') : ''); }
+await finishEstimate();
 setStatus('自分で作成したプロンプトです。Gemini（' + refined.model + '）で整形しました。');
+setTimeout(()=>setProgress(null), 600);
 }catch(refineErr){
+await finishEstimate();
 setStatus('自分で作成したプロンプトです。Gemini整形はできませんでした（' + ((refineErr && refineErr.message) || refineErr) + '）。組み立てた結果を表示しています。');
+setTimeout(()=>setProgress(null), 600);
 }finally{
 busy=false;
 $('btnTag').disabled=false; $('btnSentence').disabled=false; $('btnComp').disabled=false; $('btnManual').disabled=false;
 }
 } else if(enginePrompt.trim()){
+await finishEstimate();
 setStatus('自分で作成したプロンプトです。Gemini整形はAPIキー未入力のため行っていません。Geminiパネルでキーを入力すると、全生成で標準整形されます。');
+setTimeout(()=>setProgress(null), 600);
 } else {
 setStatus('自分で作成したプロンプトです。');
 }
@@ -24124,7 +24195,9 @@ const prob = keyProblem(key);
 if(prob){ tsubakiStatus.textContent = prob; tsubakiStatus.classList.add('err'); return; }
 keyInput.value = key;
 tsubakiRunning = true; refresh();
-tsubakiStatus.textContent = 'Geminiで解析・Tsubaki.2 Proプロンプトを作成中…';
+let tsubakiBase = 'Geminiで解析・Tsubaki.2 Proプロンプトを作成中…';
+tsubakiStatus.textContent = tsubakiBase;
+window.__beginEstimate(5, 95, 7000, pct=>{ tsubakiStatus.textContent = tsubakiBase + ' ' + pct + '%'; });
 tsubakiStatus.classList.remove('err');
 $('gmTsubakiMeta').textContent = '';
 try{
@@ -24136,7 +24209,7 @@ system: SKILL_INSTRUCTION + '\n\n' + TSUBAKI2_SYSTEM_PROMPT,
 temperature: 0.4,
 safety: TSUBAKI_SAFETY
 });
-const {body, usedModel} = await callGemini(payload, t=>{ tsubakiStatus.textContent = t; });
+const {body, usedModel} = await callGemini(payload, t=>{ tsubakiBase = t; tsubakiStatus.textContent = t; });
 const cand = body.candidates && body.candidates[0];
 if(!cand || cand.finishReason === 'SAFETY' || (body.promptFeedback && body.promptFeedback.blockReason)){
 throw new Error('Geminiの安全フィルターにより出力がブロックされました。表現を少し調整して再試行してください。');
@@ -24163,9 +24236,12 @@ if(ch.is_identified && Number(ch.confidence_percent) >= 85 && ch.character_name)
 badge('特定キャラ: ' + ch.character_name + (ch.source_title ? ' / ' + ch.source_title : '') + ' (' + ch.confidence_percent + '%)');
 }
 $('gmTsubakiResults').hidden = false;
+await window.__finishEstimate();
 tsubakiStatus.textContent = '生成完了（' + usedModel + '）。PixAIの「プロンプト自動変換」オフ推奨です。';
+setTimeout(()=>setProgress(null), 600);
 $('gmTsubakiResults').scrollIntoView({behavior:'smooth', block:'start'});
 }catch(e){
+window.__failEstimate();
 const detail = e ? ((e.name || 'Error') + (e.message ? ': ' + String(e.message).split(key).join('***') : '')) : '';
 tsubakiStatus.textContent = (e && e.name === 'TypeError')
 ? 'Geminiに接続できませんでした。通信環境を確認してください。（' + detail + '）'
