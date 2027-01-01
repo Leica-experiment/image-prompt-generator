@@ -222,6 +222,12 @@
 <div class="gmSubHead">追加指示（全ての生成に反映）</div>
 <p class="gmNote">ここに書いた指示は、タグ・文章・【】構図・自分で作成の決定、全ての生成のGemini整形に反映されます。PixAI Tsubaki.2（Proモード）のルール（キャラ特定85%以上、複数キャラ分離、ゲームUI除外、NSFW・ダーク要素は明示指定か画像から明確な場合のみ等）も全生成の整形に組み込まれています。</p>
 <textarea id="gmExtraInstruction" placeholder="追加指示（任意）：例「制服に変更」「無修正・モザイクなし」「病みかわ・錠剤モチーフ追加」"></textarea>
+<div class="gmSubHead">実験フラグ</div>
+<label style="display:flex;align-items:flex-start;gap:10px;margin-top:8px;cursor:pointer;">
+<input type="checkbox" id="gmFirstExperiment" style="width:22px;height:22px;flex:none;margin-top:2px;">
+<span>Gemini先出しで試す（実験）</span>
+</label>
+<p class="gmNote">ONのときは、タグ・文章・【】構図の生成でエンジン（ONNX）を待たず、Geminiが画像から直接プロンプトを生成します。失敗・中止したときは自動でエンジンを実行して結果を表示します。「自分で作成」は対象外で、従来通り決定時に整形します。</p>
 </details>
 
  <section id="wizard" hidden>
@@ -357,7 +363,9 @@ function renderRefined(refined){
   ['outPrompt','outNegative'].forEach(id=>{ const el=$(id); el.hidden=false; el.open=true; el.style.display=''; });
   const rb2 = $('gmRefinedBy');
   rb2.hidden = false; rb2.style.display = '';
-  rb2.textContent = 'Gemini（' + refined.model + '）で整形済み。赤字・青字の色分けは整形前の組み立てに対する表示のため、整形後は通常表示です。'
+  rb2.textContent = (refined.first
+    ? 'Gemini先出し（実験）で生成しました（' + refined.model + '）。エンジン（ONNX）は使っていません。'
+    : 'Gemini（' + refined.model + '）で整形済み。赤字・青字の色分けは整形前の組み立てに対する表示のため、整形後は通常表示です。')
     + (refined.characterJudgement ? refined.characterJudgement
        : refined.identified ? 'キャラ判定: 特定（is_identified: true／確信度' + refined.identified.confidence + '%）' + refined.identified.name + (refined.identified.source ? ' / ' + refined.identified.source : '') + '。'
        : 'キャラ判定: identified_characterが返ってきませんでした（未判定）。')
@@ -23679,15 +23687,45 @@ async function generate(mode){
   busy = true;
   $('btnTag').disabled = true; $('btnSentence').disabled = true; $('btnComp').disabled = true;
   $('outPrompt').hidden = true; $('outJp').hidden = true; $('outNegative').hidden = true; $('editBox').hidden = true; $('plansBox').hidden = true;
-  const refineWillRun = !!(window.__geminiRefineEnabled && window.__geminiRefineEnabled());
+  let refineWillRun = !!(window.__geminiRefineEnabled && window.__geminiRefineEnabled());
+  const firstFlag = !!(window.__geminiFirstEnabled && window.__geminiFirstEnabled());
+  const firstWillRun = refineWillRun && firstFlag;
   const btnLabel = mode === 'tag' ? 'タグで生成' : mode === 'composition' ? '【】構図出力' : '文章で生成';
-  const startMsg = '「' + btnLabel + '」を開始: 添付画像' + images.length + '枚／モデル ' + (($('gmModel') && $('gmModel').value) || '未選択') + '／APIキー' + (refineWillRun ? 'あり' : 'なし') + '。エンジンで' + (mode === 'tag' ? 'タグ形式' : mode === 'composition' ? '【】構図' : '文章形式') + 'を生成しています…';
+  const modeName = mode === 'tag' ? 'タグ形式' : mode === 'composition' ? '【】構図' : '文章形式';
+  const startMsg = '「' + btnLabel + '」を開始: 添付画像' + images.length + '枚／モデル ' + (($('gmModel') && $('gmModel').value) || '未選択') + '／APIキー' + (refineWillRun ? 'あり' : 'なし')
+    + (firstWillRun ? '。Gemini先出し（実験）: エンジン（ONNX）を待たず、画像から直接' + modeName + 'を生成しています…'
+       : '。エンジンで' + modeName + 'を生成しています…');
   genLog(startMsg);
   setStatus(startMsg);
   progressMap = {offset:0, scale: refineWillRun ? 0.6 : 0.95};
-  beginEstimate(5, refineWillRun ? 55 : 90, 5000);
+  beginEstimate(5, firstWillRun ? 95 : refineWillRun ? 55 : 90, firstWillRun ? 25000 : 5000);
   const rb=$('gmRefinedBy'); if(rb){ rb.hidden=true; rb.textContent=''; }
+  let firstFailNote = '';
   try{
+    if(firstWillRun){
+      try{
+        const refined = await window.__geminiRefine({mode, lang: tagLang, prompt: '', negative: '', candidates: [], first: true});
+        lastState = null;
+        $('promptTitle').textContent = mode === 'tag'
+          ? 'プロンプト（タグ形式・' + (tagLang === 'jp' ? '日本語' : '英語') + '）'
+          : mode === 'composition' ? 'プロンプト（【】構図）' : 'プロンプト（文章形式）';
+        ['candBox','suggestBox','lineartBox','detailBox'].forEach(id=>{ const el=$(id); if(el) el.hidden = true; });
+        renderRefined(refined);
+        await finishEstimate();
+        setStatus((mode === 'tag' ? 'タグ形式で生成しました。' : mode === 'composition' ? '【】構図を出力しました。' : '文章形式で生成しました。')
+          + 'Gemini先出し（実験）で生成しました（' + refined.model + '）。');
+        scrollToResult();
+        return;
+      }catch(firstErr){
+        const reason = (firstErr && firstErr.message) || String(firstErr);
+        firstFailNote = 'Gemini先出し失敗のためエンジン結果を表示（理由: ' + reason + '）';
+        genLog(firstFailNote);
+        setStatus('Gemini先出し（実験）は失敗しました。エンジンで生成しています…（理由: ' + reason + '）');
+        refineWillRun = false;
+        progressMap = {offset:0, scale:0.95};
+        retargetEstimate(10, 95, 8000);
+      }
+    }
     const threshold = 0.08; // タグ出力は常に最大
     const results = [];
     for(let i=0;i<images.length;i++){
@@ -23732,8 +23770,13 @@ async function generate(mode){
     renderCandidates();
     renderOutput();
     let refineNote = '';
-    if(!refineWillRun){
-      refineNote = 'Gemini整形はAPIキー未入力のため行っていません。Geminiパネルでキーを入力すると、全生成で標準整形されます。エンジンの結果を表示しています。';
+    if(firstFailNote){
+      refineNote = firstFailNote + '。';
+      const rb2=$('gmRefinedBy'); if(rb2){ rb2.hidden=false; rb2.style.display=''; rb2.textContent = firstFailNote + '。'; }
+    } else if(!refineWillRun){
+      refineNote = firstFlag
+        ? 'Gemini先出し（実験）はAPIキー未入力のため行わず、エンジンだけで生成しました。Geminiパネルでキーを入力すると使えます。'
+        : 'Gemini整形はAPIキー未入力のため行っていません。Geminiパネルでキーを入力すると、全生成で標準整形されます。エンジンの結果を表示しています。';
     } else {
       const enginePrompt = $('promptText').value, engineNegative = $('negativeText').value;
       setStatus('エンジン生成が終わりました。Geminiで整形中…');
@@ -24041,15 +24084,17 @@ $('candBox').addEventListener('toggle', ()=>{ if(window.__wizardActive && wzStep
 
 // ===== Geminiエンジン（自分のAPIキー入力式、全生成ボタン標準整形、2027-01-01） =====
 (function(){
-const KEY_STORE = 'geminiApiKey', MODEL_STORE = 'geminiModel';
+const KEY_STORE = 'geminiApiKey', MODEL_STORE = 'geminiModel', FIRST_STORE = 'geminiFirstExperiment';
 const keyInput = $('gmKey'), keyState = $('gmKeyState'), modelSel = $('gmModel');
 const status = $('gmStatus');
 const extraInstr = $('gmExtraInstruction');
+const firstCheck = $('gmFirstExperiment');
 try{
 const saved = localStorage.getItem(KEY_STORE);
 if(saved) keyInput.value = saved;
 const savedModel = localStorage.getItem(MODEL_STORE);
 if(savedModel && [...modelSel.options].some(o=>o.value===savedModel)) modelSel.value = savedModel;
+if(firstCheck) firstCheck.checked = localStorage.getItem(FIRST_STORE) === '1';
 }catch(e){}
 function currentKey(){ return keyInput.value.replace(/\s+/g, '');}
 function keyProblem(k){
@@ -24073,6 +24118,7 @@ if(gmSum){
   const parts = [];
   if(hasKey) parts.push(savedKey === currentKey() ? 'キー保存済み' : 'キー入力済み・未保存');
   if(extraInstr.value.trim()) parts.push('追加指示あり');
+  if(firstCheck && firstCheck.checked) parts.push('先出し実験ON');
   const t = parts.length ? '・' + parts.join('・') : '';
   if(gmSum.textContent !== t) gmSum.textContent = t;
 }
@@ -24102,6 +24148,11 @@ refresh();
 modelSel.addEventListener('change', ()=>{
 try{ localStorage.setItem(MODEL_STORE, modelSel.value);}catch(e){}
 });
+if(firstCheck) firstCheck.addEventListener('change', ()=>{
+try{ localStorage.setItem(FIRST_STORE, firstCheck.checked ? '1' : '0');}catch(e){}
+refresh();
+});
+window.__geminiFirstEnabled = function(){ return !!(firstCheck && firstCheck.checked); };
 function imagePart(im, maxSize, quality){
 const bmp = im.bitmap;
 const w0 = bmp.width || bmp.naturalWidth, h0 = bmp.height || bmp.naturalHeight;
@@ -24361,7 +24412,20 @@ const nm = c.label || c.name || '';
 const pct = (typeof c.max === 'number') ? Math.round(c.max*100) + '%' : '';
 return nm ? ('- ' + nm + (pct ? '（エンジン一致度 ' + pct + '）' : '')) : '';
 }).filter(Boolean);
-const instruction = [
+const firstInstruction = [
+'最重要: これは「Gemini先出し（実験）」です。ONNXタグは渡されていません。添付画像のみから独立に判定・生成してください。キャラクター判定は画像のみからキャラクター名・作品名・確信度（0〜100）を判定し、確信度85%以上ならプロンプトの先頭付近に必ずキャラクター名と作品名を記載し、見えている具体的特徴も併記してください。85%未満では character_name と source_title を空文字とし、名前を捏造せず、見た目の記述にしてください。',
+'ゲームUI・カード枠・レアリティ星・属性アイコン・スコア表記・バッジ・文字などのUI要素はポジティブプロンプトに入れないでください。画像にそうしたUI要素がある場合は、ネガティブプロンプトへ game UI, border, frame, star icon, badge を固定付与してください（重複させない）。UI要素が無い場合は固定付与しないでください。ただし画像自体に枠や文字が主題として描かれている場合は除きます。',
+'生成前に、添付画像を隅々まで観察し、次の3点を内部で確認してください。①髪/顔（髪型・前髪・髪飾りの形と位置、目・表情・視線、固有要素）②衣装/小物・楽器（衣装の構造、アクセサリー、手元の形と接触、楽器・小物の形状。弦楽器はネック・ボディ比（ネックが長く太い、弦が太く少ない等）から electric bass を優先して判定し、確信が持てない場合は根拠メモに判別理由を書いてください）③背景/UI要素（背景小物・光、カード枠・アイコン・文字などのUI要素の有無。カード枠・レアリティ星（★の個数と位置、例: 左下）・属性バッジ（位置、例: 右上）・スコア表記は互いに区別し、根拠メモ（evidence_summary）には個数と位置を正確に書いてください。位置や個数が確認できないものは推測で書かないでください）。細部（髪飾り・楽器形状・手元・背景小物）を見落とさず、見えていない細部は推測で補わないでください。',
+'ネガティブには、観察で検出したUI枠・アイコン等のUI要素と、手元・楽器形状など破綻しやすい部位に応じた失敗防止を動的に反映してください（場面に合うものだけ。画像に無い部位・要素の失敗防止は追加しない）。根拠のないNSFW・ダーク要素はポジティブにもネガティブにも追加しないでください。',
+'添付画像から直接、最終版のプロンプトとネガティブプロンプトを作成し、JSONだけ返してください。説明文やコードブロックは付けないでください。',
+'出力モード: ' + modeLabel + '／プロンプトの言語: ' + langLabel + '。形式と言語は変えないでください。Tsubaki.2ルールと形式が衝突する場合はモード形式を優先してください。' + (req.mode === 'composition' ? '【】構図の見出し（【主題】【主体】【人物・表情】【服装・ポーズ】【背景・光】【構図・カメラ】【質感・スタイル】）と順序は維持してください。' : req.mode === 'sentence' ? '文章形式は自然な英語文（日本語指定時は日本語文）のままにし、タグ列にしないでください。' : 'タグ形式はカンマ区切りのタグ列のままにし、自然文にしないでください。'),
+(extraInstr.value.trim() ? '利用者の追加指示（必ず反映してください。NSFW・無修正・ダーク等の明示指定はTsubaki.2ルールの限定発動条件(A)に該当します）:\n' + extraInstr.value.trim() : '利用者の追加指示: なし'),
+'mode_applied の判定: 追加指示または画像にNSFW・無修正・ダーク等の明示根拠がない限り mode_applied は \"standard\" 固定にしてください。曖昧な暗がり・影・肌色露出だけで \"nsfw_dark\" にしないでください。',
+'複数枚ある場合は共通する要素を優先して1つに統合してください。読み取れた要素は服装・露出・小物・背景・画風なども含め落とさず拾ってください。ただし、未成年を示す要素と性的表現を組み合わせた内容は出さないでください。',
+'ネガティブプロンプトは、プロンプトと矛盾しないよう画像根拠に基づいて作成してください。簡潔にし、場面に必要な失敗防止を中心にしてください。',
+'JSONの項目: \"prompt\"（生成したプロンプト）、\"negative\"（生成したネガティブプロンプト）、\"uncertain_elements\"（画像からは確定できなかった要素の配列、日本語で短く。なければ空配列。確定できないものをプロンプト側に断定して入れない）、\"identified_character\"（{\"is_identified\": 85%以上で特定できた場合のみtrue、\"character_name\": キャラクター名（特定できない場合は空文字）、\"source_title\": 作品名（同空文字）、\"confidence_percent\": 確信度0-100の整数}）、\\\"mode_applied\\\"（\\\"standard\\\" または \\\"nsfw_dark\\\"）、\\\"adjustment_notes\\\"（日本語の調整メモ2〜3文。無修正が有効な場合はPixAIのプロンプト自動変換オフの案内を含める）、\\\"evidence_summary\\\"（任意。画像観察の根拠を日本語で短く1〜2文。根拠が薄い場合は空文字）。'
+].join('\n');
+const instruction = req.first ? firstInstruction : [
 '最重要: エンジン（WD-Tagger）のタグはあくまで参考です。まず添付画像を直接見て判断してください。キャラクター判定は、エンジンのタグや候補に引きずられず、まず画像のみから独立にキャラクター名・作品名・確信度（0〜100）を判定してください。確信度85%以上なら、ONNXの髪色・服装タグより優先して、プロンプトの先頭付近に必ずキャラクター名と作品名を記載してください。エンジンのキャラ候補が下にあれば、その後の照合材料にしてください。候補外のキャラクターでも、画像の固有の識別要素（顔・目・髪・固有アクセサリー・衣装構造・配色の組み合わせ）から85%以上で特定できれば名前を出して構いません。85%未満では character_name と source_title を空文字とし、名前を捏造せず、見た目の記述にしてください。',
 'ゲームUI由来の誤認識タグ（border、star (sky)、アイコン、枠、属性マーク、バッジ等）やWD-Tagger特有のラベル（rating: general、rating: sensitive等のレーティング、品質タグの水増し）はポジティブプロンプトから削除してください。カード枠・レアリティ星・属性アイコン・スコア表記は入力タグから完全除外してください。画像にカード枠・レアリティ星・属性アイコン・スコア表記等のゲームUI要素がある場合、またはそれら由来の誤認識タグを削除した場合は、ネガティブプロンプトへ game UI, border, frame, star icon, badge を固定付与してください（既に含まれるものは重複させない）。画像にそうしたUI要素が無く誤認識タグも無い場合は、ネガティブを膨らませないため固定付与しないでください。ただし画像自体に枠や文字が主題として描かれている場合は除きます。',
 '整形前に、添付画像を隅々まで観察し、次の3点を内部で確認してください。①髪/顔（髪型・前髪・髪飾りの形と位置、目・表情・視線、固有要素）②衣装/小物・楽器（衣装の構造、アクセサリー、手元の形と接触、楽器・小物の形状）③背景/UI要素（背景小物・光、カード枠・アイコン・文字などのUI要素の有無）。細部（髪飾り・楽器形状・手元・背景小物）を見落とさず、ONNXタグと画像観察が食い違う場合は画像観察を優先してください。カード枠・レアリティ星（★の個数と位置、例: 左下）・属性バッジ（位置、例: 右上）・スコア表記は互いに区別して観察し、根拠メモ（evidence_summary）には個数と位置を正確に書いてください。位置や個数が確認できないものは推測で書かないでください。',
@@ -24381,7 +24445,7 @@ req.prompt,
 req.negative
 ].join('\n');
 const payload = geminiPayload(instruction, REFINE_SCHEMA);
-const {body, usedModel, history} = await callGemini(payload, t=>setStatus('Geminiで整形中…（' + t + '）'));
+const {body, usedModel, history} = await callGemini(payload, t=>setStatus((req.first ? 'Gemini先出しで生成中…（' : 'Geminiで整形中…（') + t + '）'));
 const cand = body.candidates && body.candidates[0];
 const finishReason = (cand && cand.finishReason) || 'なし';
 const blockReason = (body.promptFeedback && body.promptFeedback.blockReason) || '';
@@ -24410,7 +24474,7 @@ const pick = (...keys)=>{ for(const k of keys){ if(typeof data[k] === 'string' &
 const prompt = pick('prompt','positive_prompt','positive','text');
 const negative = pick('negative','negative_prompt');
 if(!prompt) throw new Error('Geminiから整形結果が返ってきませんでした（prompt系の項目なし）。応答の先頭: ' + head + '［通信ログ: ' + history.join(' / ') + '］');
-if(prompt.length < req.prompt.length * 0.35) throw new Error('Geminiの整形結果が短すぎて要素が落ちている可能性があるため、エンジン結果を優先しました');
+if(!req.first && prompt.length < req.prompt.length * 0.35) throw new Error('Geminiの整形結果が短すぎて要素が落ちている可能性があるため、エンジン結果を優先しました');
 const chRaw = data && (data.identified_character || data.character);
 const ch = (chRaw && typeof chRaw === 'object') ? chRaw : {};
 const confNum = Number(ch.confidence_percent);
@@ -24430,7 +24494,7 @@ characterJudgement = 'キャラ判定: 未特定（is_identified: ' + !!ch.is_id
 characterJudgement = 'キャラ判定: 未特定（is_identified: ' + !!ch.is_identified + '／確信度' + (hasConf ? confNum + '%' : 'なし') + '／85%未満で除外）。';
 }
 if(window.__genLogFn) window.__genLogFn(characterJudgement);
-return {prompt, negative, model: usedModel, uncertain: cleanStringArray(data && (data.uncertain_elements || data.uncertain)), identified, characterJudgement, modeApplied: ((data.mode_applied || data.mode) === 'nsfw_dark') ? 'nsfw_dark' : 'standard', adjustmentNotes: pick('adjustment_notes','adjustmentNotes','notes'), evidenceSummary: pick('evidence_summary','evidenceSummary','evidence'), log: history.join(' / ') + ' / finishReason: ' + finishReason};
+return {prompt, negative, model: usedModel, first: !!req.first, uncertain: cleanStringArray(data && (data.uncertain_elements || data.uncertain)), identified, characterJudgement, modeApplied: ((data.mode_applied || data.mode) === 'nsfw_dark') ? 'nsfw_dark' : 'standard', adjustmentNotes: pick('adjustment_notes','adjustmentNotes','notes'), evidenceSummary: pick('evidence_summary','evidenceSummary','evidence'), log: history.join(' / ') + ' / finishReason: ' + finishReason};
 };
 setInterval(refresh, 600);
 refresh();
