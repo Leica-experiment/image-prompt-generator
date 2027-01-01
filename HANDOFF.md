@@ -1,0 +1,77 @@
+# HANDOFF.md（開発引き継ぎメモ）
+
+`Leica-experiment/image-prompt-generator` の開発を、Muse・Gemini・ユーザーで役割分担して進めるための正本メモです。仕様を変更したらこのファイルも更新してください。
+
+## 役割分担
+
+- **Muse:** `index.html` の実装、GitHubへのpush、修正後の動作確認
+- **Gemini:** プロンプト設計、API仕様・通信ログの解析、コードレビュー
+- **ユーザー:** 実機テストと、ログ・出力結果の受け渡し
+
+## 公開URL・リポジトリ
+
+- 公開URL: https://leica-experiment.github.io/image-prompt-generator/
+- リポジトリ: https://github.com/Leica-experiment/image-prompt-generator
+- ツール本体は `index.html` 単一ファイル。`gemini-tsubaki2.js` / `gemini-tsubaki2.txt` はTsubaki.2ルールの参照用コードです。
+
+## 現在の仕様（2027-01-01時点）
+
+### 生成の流れ
+
+1. 添付画像（最大4枚）をブラウザ内のエンジン（WD ConvNeXt Tagger v3 INT8、ONNX Runtime Web）で読み取り、プロンプトとネガティブプロンプトを作成する。
+2. Gemini APIキーが設定されている場合、全ての出力ボタン（タグで生成／文章で生成／構図出力／自分で作成の決定）で、エンジン生成後に画像＋プロンプト＋ネガティブプロンプト＋追加指示をGemini APIへ送り、修正・追加・整形した結果を表示する。
+3. キー未設定・Gemini失敗・中止時は、エンジンの結果と理由を表示する。
+
+「Tsubaki.2 Proで生成」の単独ボタンは廃止し、Tsubaki.2（Proモード）のルールは各出力ボタンのGemini整形に統合済みです。出力形式は各モードの形式（タグ列／自然文／形式）を優先します。
+
+### Gemini API連携（BYOK）
+
+- APIキーはコード内に含めず、ユーザーが入力してブラウザの `localStorage` にのみ保存します。
+- 既定モデル: `gemini-3.8-flash`。選択肢は無料枠のFlash系のみ（`gemini-3.8-flash` / `gemini-3.6-flash` / `gemini-3.5-flash` / `gemini-3.5-flash-lite`）。有料モデルは追加しません。
+- 画像送信: 元画像からアスペクト比を維持して長辺1024px・JPEG品質0.85。
+- タイムアウト: 60秒。整形中は「整形を中止」ボタンで手動キャンセル可能（AbortController）。中止時はエンジン結果を表示します。
+- フォールバック: 選択モデルを基本1回だけ呼ぶ。429/503のときのみ、別の無料枠モデルで最大1回だけ再試行。タイムアウト・400・403等では他モデルへ連鎖しません。
+- `thinkingConfig` はモデル系列で出し分け: gemini-2.5系は `thinkingBudget: 0`、gemini-3系は `thinkingLevel: "minimal"`（thinkingBudgetは送らない）、未知の系列では送りません。
+- `safetySettings` は4カテゴリ（HARASSMENT / HATE_SPEECH / SEXUALLY_EXPLICIT / DANGEROUS_CONTENT）すべて `BLOCK_NONE`。400で弾かれた場合は指定を1つずつ外して同一モデルで再試行し、外した指定名を通信ログに明記します。
+- 通信ログ: 生成開始時のボタン名・添付枚数・モデル名・APIキー有無、HTTPステータス、200本文の文字数とJSONパース成否、finishReason、モデル切替履歴を画面ステータスと整形注記に出力します。APIキー自体は出力しません。
+
+### 出力スキーマ（Gemini整形の返答）
+
+`responseMimeType: "application/json"` と `responseSchema` で以下を受け取ります。Markdown包み・別キー名の応答も防御的に読めるようにしています。
+
+- `prompt` (string)
+- `negative` (string)
+- `uncertain_elements` (array)
+- `identified_character` (object: `is_identified` boolean, `character_name` string, `source_title` string, `confidence_percent` integer)
+- `mode_applied` (string: `"standard"` | `"nsfw_dark"`)
+- `adjustment_notes` (string、日本語)
+
+### 整形ルールの要点
+
+- ONNXタグは参考。まず画像を直接見て、キャラ名・作品名を確信度85%以上で特定できたらプロンプト先頭付近に追加する。85%未満では名前を捏造しない。
+- ゲームUI由来の誤認識タグ（border、star (sky) 等）とWD-Tagger特有ラベル（rating: general 等）はポジティブから削除し、UI除外はネガティブへ回す。
+- 誤認識タグ（ベースをguitar等）は画像と照合して修正・削除し、不足特徴を補完する。ユーザーが修正提案・キャラ選択で追加した要素は落とさない。
+- NSFW・無修正・薬物・ダーク要素は、追加指示で明示指定された場合か画像から明確な場合のみ反映する。無修正が有効な場合はモザイク・遮蔽回避の指定と、PixAI自動変換OFFの案内を調整メモに入れる。
+- 複数キャラは人数明記・左右配置・色指定で分離する。複数画像は共通要素を優先して統合する。
+- 未成年要素と性的表現の組み合わせは出力しない。
+
+### 描画先ID
+
+- `#status` … ステータス表示
+- `#barRow` / `#bar` / `#barPct` … 進捗バーとパーセンテージ
+- `#promptText` / `#promptView` … プロンプト
+- `#negativeText` / `#negativeView` … ネガティブプロンプト
+- `#outPrompt` / `#outNegative` … 出力コンテナ
+- `#gmRefinedBy` … 整形注記・通信ログ
+- `#gmExtraInstruction` … 追加指示（全ての生成に反映）
+
+## 既知の課題・未確認事項
+
+- 実機iPhone・実キーでの整形品質（キャラ特定85%判定、誤タグ修正、NSFW限定発動、追加指示の反映精度）は確認中。
+- `thinkingLevel: "minimal"` が `gemini-3.8-flash` に実際に通るかは実機ログ待ち。弾かれても自動で外して再試行し、通信ログに残ります。
+- 60秒以内に整形が返るか、キャンセルボタンの押しやすさは実機確認待ち。
+- エンジン側のキャラ判定は登録391人・候補80%以上・自動確定85%以上（変更時は要相談）。
+
+## 変更履歴（直近）
+
+- 2027-01-01: Geminiエンジン（BYOK）を搭載し、全生成ボタンで整形を標準化。Tsubaki.2ルールを各ボタンへ統合し単独ボタンを廃止。タイムアウト60秒＋手動キャンセル、フォールバックは429/503時1回のみ、thinkingConfigのモデル系列別出し分け、通信ログ強化。
