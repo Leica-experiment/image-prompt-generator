@@ -32,6 +32,7 @@
 - 画像送信: 元画像からアスペクト比を維持して長辺1024px・JPEG品質0.85。
 - タイムアウト: 1モデルあたり30秒。タイムアウト時も429/503時と同様に、通常Flash系の切替先へ最大1回だけ再試行し、切替先も30秒で打ち切ります（最大約60秒）。整形中は「整形を中止」ボタンで手動キャンセル可能（AbortController、手動中止では切替しない）。中止・両モデル失敗時はエンジン結果と理由を表示します。
 - フォールバック: 選択モデルを基本1回だけ呼ぶ。429/503・タイムアウトのときのみ、別の無料枠モデルで最大1回だけ再試行（切替先はキャラ識別の精度低下を避けるため通常Flash系優先: 3.8→3.5-flash、3.6→3.5-flash、3.5→3.6-flash、3.5-flash-lite→3.5-flash。flash-liteへは落とさない）。400・403等では他モデルへ連鎖しません。
+- 429時の扱い: 応答本文から `retryDelay` とクォータ種別（`quotaMetric` / `quotaId` / `limit`）を1行抜粋して通信ログに出します（RPM/RPD等の切り分け用）。`retryDelay` が10秒以内の場合はその秒数だけ待ってから切替先へ1回再試行し（待機中はステータス表示、手動キャンセルで待機も中止）、10秒超・不明な場合は待たずに即切替します。503時も `error.message` 先頭120文字を通信ログに出します。
 - `thinkingConfig` はモデル系列で出し分け: `gemini-3.8-flash` では送りません（実機ログで400の原因と判明）。gemini-2.5系は `thinkingBudget: 0`、その他のgemini-3系は `thinkingLevel: "minimal"`（thinkingBudgetは送らない）、未知の系列では送りません。
 - `safetySettings` は4カテゴリ（HARASSMENT / HATE_SPEECH / SEXUALLY_EXPLICIT / DANGEROUS_CONTENT）すべて `BLOCK_NONE`。400で弾かれた場合は `thinkingConfig` → `safetySettings` → `responseSchema` の順に1つずつ外して同一モデルで再試行し、外した指定名と `error.message`（先頭120文字、キーは伏せる）を通信ログに明記します。
 - 通信ログ: 生成開始時のボタン名・添付枚数・モデル名・APIキー有無、HTTPステータス、200本文の文字数とJSONパース成否、finishReason、モデル切替履歴、キャラ判定結果1行（`identified_character` の `is_identified`・確信度・特定時はキャラ名／作品名、85%未満は「85%未満で除外」、項目自体が無い場合は「未判定」）を画面ステータスと整形注記（`#gmRefinedBy`）に出力します。APIキー自体は出力しません。
