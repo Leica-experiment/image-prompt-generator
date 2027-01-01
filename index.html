@@ -357,7 +357,9 @@ function renderRefined(refined){
   const rb2 = $('gmRefinedBy');
   rb2.hidden = false; rb2.style.display = '';
   rb2.textContent = 'Gemini（' + refined.model + '）で整形済み。赤字・青字の色分けは整形前の組み立てに対する表示のため、整形後は通常表示です。'
-    + (refined.identified ? '特定キャラ: ' + refined.identified.name + (refined.identified.source ? ' / ' + refined.identified.source : '') + '（' + refined.identified.confidence + '%）。' : '')
+    + (refined.characterJudgement ? refined.characterJudgement
+       : refined.identified ? 'キャラ判定: 特定（is_identified: true／確信度' + refined.identified.confidence + '%）' + refined.identified.name + (refined.identified.source ? ' / ' + refined.identified.source : '') + '。'
+       : 'キャラ判定: identified_characterが返ってきませんでした（未判定）。')
     + (refined.modeApplied === 'nsfw_dark' ? '適用モード: NSFW / Dark。' : '')
     + (refined.adjustmentNotes ? '調整メモ: ' + refined.adjustmentNotes + ' ' : '')
     + (refined.evidenceSummary ? '根拠メモ: ' + refined.evidenceSummary + ' ' : '')
@@ -24074,7 +24076,7 @@ const SKILL_INSTRUCTION = [
 '■タグ（Danbooru/PixAI向け）: タグは統制語彙であり自由文ではない。実在が確実なタグだけを使う。綴り・アンダースコア・複数形を作らない。自然文を1つのタグとして出さない。不確かな要素はタグにせず、文章・構図側の記述に回すか省く。同義タグを重ねない。具体的なタグがあれば広いタグは省く。優先順位は、識別要素→人数と人物種別→髪・目・顔→衣装とアクセサリー→ポーズと表情→構図と場面→光と画風。切り取られた・隠れた部位からタグを推測しない。複雑な衣装を誤解を招くタグに無理に当てはめない。メタタグ・レーティングタグ・品質タグで数を水増ししない。実在作家の画風模倣のための作家名タグは使わない。',
 '■文章・構図の組み立て: 順序は、主題と人数→識別要素→動作・ポーズ・接触→顔・髪・衣装・アクセサリー→カメラ・切り取り・構図→環境と背景→光と雰囲気→画材・描画・質感。重要な識別要素と構図条件を早い位置に置く。具体的な視覚表現を使い、同義語の山や汎用的な品質表現を避ける。カメラの機材仕様を作らない。珍しいデザイン要素は汎用表現に置き換えず残す。',
 '■ネガティブ: 対象に本当に関係する除外だけを書く。候補は、体の崩れ（余分/不足の手足、崩れた手、癒着した指、歪んだ関節）、人数・物の重複、構図（望まない切り取り、頭/足の切れ、違う視点、不要な文字・透かし）、同一性（指定した顔・髪・衣装・固有アクセサリーの変化）、描画（プラスチック肌、過剰な平滑化、過剰なシャープ、人工物、不要なぼかし）、場面（不要な物・色・光・背景要素）。汎用的な埋め草を入れず、ポジティブと偶然反対にならないようにする。ただしエンジンが作ったネガティブの要素は原則として落とさない（既存仕様優先）。',
-'■画像隅々観察（整形前に内部確認し、確認過程自体は出力しない）: 整形を始める前に、添付画像を隅々まで観察し、次の3点を内部で確認する。①髪/顔: 髪型・前髪・髪飾りの形と位置、目・表情・視線、耳や角などの固有要素。②衣装/小物・楽器: 衣装の構造と重なり、アクセサリー、手元の形と物との接触、楽器・小物の形状（弦数・ボディ形状・持ち方）。③背景/UI要素: 背景の小物・建物・植物・光、カード枠・アイコン・文字などのUI要素の有無。ONNXタグと画像観察が食い違う場合は、常に対象を直接見た画像観察を優先し、タグ側を修正・削除する。細部（髪飾り・楽器形状・手元・背景小物）を見落とさず、見えていない細部は推測で補わない。',
+'■画像隅々観察（整形前に内部確認し、確認過程自体は出力しない）: 整形を始める前に、添付画像を隅々まで観察し、次の3点を内部で確認する。①髪/顔: 髪型・前髪・髪飾りの形と位置、目・表情・視線、耳や角などの固有要素。②衣装/小物・楽器: 衣装の構造と重なり、アクセサリー、手元の形と物との接触、楽器・小物の形状（弦数・ボディ形状・持ち方）。③背景/UI要素: 背景の小物・建物・植物・光、カード枠・アイコン・文字などのUI要素の有無。ONNXタグと画像観察が食い違う場合は、常に対象を直接見た画像観察を優先し、タグ側を修正・削除する。細部（髪飾り・楽器形状・手元・背景小物）を見落とさず、見えていない細部は推測で補わない。弦楽器はネック・ボディ比（ネックが長く太い、弦が太く少ない等）から electric bass を優先して判定し、確信が持てない場合は根拠メモに判別理由を書く。カード枠・レアリティ星（★の個数と位置、例: 左下）・属性バッジ（位置、例: 右上）・スコア表記は互いに区別して観察し、根拠メモ（evidence_summary）には個数と位置を正確に書く。位置や個数が確認できないものは推測で書かない。',
 '■最終確認（出力前に内部で行い、確認結果自体は出力しない）: 明示された条件が全て残っているか。識別要素が保たれているか。頼まれていない改変・追加がないか。顔・目・髪が汎用表現に潰れていないか。衣装の層とアクセサリーの帰属が正しいか。画風が一貫しているか。作り物のタグ・重複・矛盾がないか。見えていない詳細を書いていないか。出力言語と形式が指定通りか。詳細さと重複のバランスが取れているか。'
 ].join('\n');
 // PixAI Tsubaki.2（Proモード）のルール（2027-01-01、単独ボタンを廃止し全生成の整形に統合）。
@@ -24086,10 +24088,10 @@ const TSUBAKI2_RULES = [
 '■強調: SDXL式の重み付き括弧（例 (tag:1.3)）を新たに付けない。重要な要素は早い位置に置き、素材・色・大きさ・光・数量を具体的に書いて強調する。',
 '■複数キャラ分離（2人以上のとき）: ①正確な人数を明記し背景の人物を除外する（文章形式では "Only two characters in the frame, no background people." のように書く。タグ形式では人数タグと solo 等の矛盾を避ける） ②左右などの配置を明記する（"On the left..." / "On the right..."、タグ形式でも位置が分かる表現を入れる） ③1人目の外見・色・服装・ポーズを完結させる ④2人目も同様に完結させ、混色防止のため両者の色を必ず指定する ⑤共通の背景・光・画風は最後に一度だけ書く。',
 '■複数画像の統合: 複数枚ある場合は共通するキャラクター・画風の要素を優先し、1つの一貫したプロンプトに統合する。',
-'■ゲームUI除外: 参照画像のゲームUI・枠・アイコン・文字・バッジ・属性マークはポジティブに入れない。カード枠・レアリティ星・属性アイコン・スコア表記は入力タグから完全除外し、そうしたUI要素が画像にある場合または誤認識タグを削除した場合は、ネガティブへ game UI, border, frame, star icon, badge を固定付与する（重複させない）。UI要素も誤認識タグも無い場合は固定付与しない。',
+'■ゲームUI除外: 参照画像のゲームUI・枠・アイコン・文字・バッジ・属性マークはポジティブに入れない。カード枠・レアリティ星・属性アイコン・スコア表記は入力タグから完全除外し、そうしたUI要素が画像にある場合または誤認識タグを削除した場合は、ネガティブへ game UI, border, frame, star icon, badge を固定付与する（重複させない）。UI要素も誤認識タグも無い場合は固定付与しない。カード枠・レアリティ星（★の個数と位置、例: 左下）・属性バッジ（位置、例: 右上）・スコア表記は互いに区別して観察し、根拠メモ（evidence_summary）には個数と位置を正確に書く。位置や個数が確認できないものは推測で書かない。',
 '■ネガティブ: 簡潔で場面に必要な失敗防止を中心にする（lowres, worst quality, low quality, bad anatomy に加え、extra fingers、distorted hands、game UI、border、text など場面に必要な2〜6件）。ただしエンジンが作ったネガティブの要素は原則として落とさない（既存仕様優先）。UI除外など必要な追加は行ってよい。',
 '■画像隅々観察＆ネガティブ動的反映: 整形前に「髪/顔」「衣装/小物・楽器」「背景/UI要素」の3点を内部確認し、ONNXタグより画像観察を優先する。観察で検出したUI枠・アイコン・文字などのUI要素はポジティブから除外し、ネガティブへ反映する。手元・楽器形状など破綻しやすい部位が画像にある場合は、その部位に応じた失敗防止（例: extra fingers、distorted hands、wrong instrument shape、extra strings 等、場面に合うものだけ）をネガティブへ動的に追加する。画像に無い部位・要素の失敗防止は追加せず、ネガティブを膨らませない。根拠のないNSFW・ダーク要素はポジティブにもネガティブにも追加しない。既存のネガティブ要素は原則として落とさない。',
-'■キャラクター・作品特定（85%以上）: エンジンのタグに引きずられず、まず画像のみから独立にキャラクター名・作品名・確信度（0〜100）を判定する。85%以上ならONNXの髪色・服装タグより優先して、公式の英語キャラクター名と作品名をプロンプト先頭付近に入れ、安定のため髪・アクセサリー・服装など見えている具体的特徴も併記する。85%未満では名前を空文字とし推測せず、見た目の特徴だけで書く。楽器・小物・髪飾りはONNXタグを破棄し画像優先で再命名する（例: 弦数・ボディ形状から electric bass / guitar を判別）。',
+'■キャラクター・作品特定（85%以上）: エンジンのタグに引きずられず、まず画像のみから独立にキャラクター名・作品名・確信度（0〜100）を判定する。85%以上ならONNXの髪色・服装タグより優先して、公式の英語キャラクター名と作品名をプロンプト先頭付近に入れ、安定のため髪・アクセサリー・服装など見えている具体的特徴も併記する。85%未満では名前を空文字とし推測せず、見た目の特徴だけで書く。楽器・小物・髪飾りはONNXタグを破棄し画像優先で再命名する。弦楽器はネック・ボディ比（ネックが長く太い、弦が太く少ない等）から electric bass を優先して判定し、確信が持てない場合は根拠メモに判別理由を書く。',
 '■NSFW・無修正・ダーク/薬物モチーフの限定発動: NSFW・R-18・センシティブなテーマ、無修正指定、薬物・喫煙・飲酒・ダーク・退廃・病みかわ・血・拘束などのモチーフは、(A) 利用者が追加指示で明示指定した場合、または (B) 添付画像から明確に読み取れる場合にのみ反映する。どちらでもない場合は絶対に追加せず、SFWで入力に忠実な出力にする。画像から読む場合は、描かれている強さをそのまま写し、誇張しない。反映した場合は mode_applied を "nsfw_dark" にする。追加指示または画像に明示根拠がない限り mode_applied は "standard" 固定とし、曖昧な暗がり・影・肌色露出だけで "nsfw_dark" にしない。',
 '■モザイク・遮蔽回避（無修正/R-18が有効な場合のみ）: ポジティブには "uncensored" と "clear unobstructed view" を自然に入れる。"no mosaic"、"no censorship"、"no clothes" のような否定形をポジティブに使わず、"uncensored"、"nude"、"fully visible" のような肯定形を使う。眩しい光・強いレンズフレア・濃い湯気など遮蔽を誘発する表現を避け、手や布の位置が重要な部分を隠さないよう指定する。ネガティブには "censored, mosaic censoring, bar censor, whiteout, blur censor"（必要なら "light censor, thick steam" も）を追加する。adjustment_notes には PixAIの「プロンプト自動変換」をオフにする案内を含める。',
 '■調整メモ: adjustment_notes は簡潔な日本語（2〜3文）で、重要な設定、自動変換オフの案内（無修正有効時）、LoRAや重みの助言があれば含める。',
@@ -24141,11 +24143,12 @@ return null;
 }
 async function callGemini(payloadObj, onStatus){
 const key = currentKey();
-// 429/503時の1回だけの切替先。3.8と3.6の同時混雑を避けるため軽量系を優先する
+// 429/503時の1回だけの切替先。キャラ識別の精度低下を避けるため通常Flash系を優先し、
+// flash-liteへは落とさない（選択モデル自体がliteのときは通常Flashへ上げる）
 const FALLBACK_MODEL = {
-'gemini-3.8-flash':'gemini-3.5-flash-lite',
-'gemini-3.6-flash':'gemini-3.5-flash-lite',
-'gemini-3.5-flash':'gemini-3.5-flash-lite',
+'gemini-3.8-flash':'gemini-3.5-flash',
+'gemini-3.6-flash':'gemini-3.5-flash',
+'gemini-3.5-flash':'gemini-3.6-flash',
 'gemini-3.5-flash-lite':'gemini-3.5-flash'
 };
 const selectedModel = modelSel.value;
@@ -24255,7 +24258,7 @@ throw err;
 if(res.ok) break;
 // 429/503のときのみ、別の無料枠モデルで最大1回だけ再試行する
 if((res.status === 429 || res.status === 503) && !retriedOtherModel){
-const next = FALLBACK_MODEL[selectedModel] || 'gemini-3.5-flash-lite';
+const next = FALLBACK_MODEL[selectedModel] || 'gemini-3.5-flash';
 if(next){
 retriedOtherModel = true;
 log('モデル切替: ' + usedModel + ' → ' + next + '（HTTP ' + res.status + 'のため1回だけ再試行）');
@@ -24298,9 +24301,9 @@ return nm ? ('- ' + nm + (pct ? '（エンジン一致度 ' + pct + '）' : ''))
 const instruction = [
 '最重要: エンジン（WD-Tagger）のタグはあくまで参考です。まず添付画像を直接見て判断してください。キャラクター判定は、エンジンのタグや候補に引きずられず、まず画像のみから独立にキャラクター名・作品名・確信度（0〜100）を判定してください。確信度85%以上なら、ONNXの髪色・服装タグより優先して、プロンプトの先頭付近に必ずキャラクター名と作品名を記載してください。エンジンのキャラ候補が下にあれば、その後の照合材料にしてください。候補外のキャラクターでも、画像の固有の識別要素（顔・目・髪・固有アクセサリー・衣装構造・配色の組み合わせ）から85%以上で特定できれば名前を出して構いません。85%未満では character_name と source_title を空文字とし、名前を捏造せず、見た目の記述にしてください。',
 'ゲームUI由来の誤認識タグ（border、star (sky)、アイコン、枠、属性マーク、バッジ等）やWD-Tagger特有のラベル（rating: general、rating: sensitive等のレーティング、品質タグの水増し）はポジティブプロンプトから削除してください。カード枠・レアリティ星・属性アイコン・スコア表記は入力タグから完全除外してください。画像にカード枠・レアリティ星・属性アイコン・スコア表記等のゲームUI要素がある場合、またはそれら由来の誤認識タグを削除した場合は、ネガティブプロンプトへ game UI, border, frame, star icon, badge を固定付与してください（既に含まれるものは重複させない）。画像にそうしたUI要素が無く誤認識タグも無い場合は、ネガティブを膨らませないため固定付与しないでください。ただし画像自体に枠や文字が主題として描かれている場合は除きます。',
-'整形前に、添付画像を隅々まで観察し、次の3点を内部で確認してください。①髪/顔（髪型・前髪・髪飾りの形と位置、目・表情・視線、固有要素）②衣装/小物・楽器（衣装の構造、アクセサリー、手元の形と接触、楽器・小物の形状）③背景/UI要素（背景小物・光、カード枠・アイコン・文字などのUI要素の有無）。細部（髪飾り・楽器形状・手元・背景小物）を見落とさず、ONNXタグと画像観察が食い違う場合は画像観察を優先してください。',
+'整形前に、添付画像を隅々まで観察し、次の3点を内部で確認してください。①髪/顔（髪型・前髪・髪飾りの形と位置、目・表情・視線、固有要素）②衣装/小物・楽器（衣装の構造、アクセサリー、手元の形と接触、楽器・小物の形状）③背景/UI要素（背景小物・光、カード枠・アイコン・文字などのUI要素の有無）。細部（髪飾り・楽器形状・手元・背景小物）を見落とさず、ONNXタグと画像観察が食い違う場合は画像観察を優先してください。カード枠・レアリティ星（★の個数と位置、例: 左下）・属性バッジ（位置、例: 右上）・スコア表記は互いに区別して観察し、根拠メモ（evidence_summary）には個数と位置を正確に書いてください。位置や個数が確認できないものは推測で書かないでください。',
 'ネガティブには、観察で検出したUI枠・アイコン等のUI要素と、手元・楽器形状など破綻しやすい部位に応じた失敗防止を動的に反映してください（場面に合うものだけ。画像に無い部位・要素の失敗防止は追加しない）。根拠のないNSFW・ダーク要素はポジティブにもネガティブにも追加しないでください。エンジンが作ったネガティブの要素は原則として落とさないでください。',
-'添付画像と、画像読み取りエンジンが作成したプロンプト／ネガティブプロンプトを渡します。「渡されたタグを軽く整える」のではなく、画像と1つずつ照合し、誤認識タグ（例: ベースをguitar、ヘアピンをhat ornament、色や服装の取り違え等）は正しい表現へ修正・削除し、楽器・小物・髪飾りはONNXタグを破棄して画像優先で再命名し（例: 弦数・ボディ形状から electric bass / guitar を判別する）、不足している特徴やキャラクター名を補完した最終版をJSONだけ返してください。説明文やコードブロックは付けないでください。エンジンのタグに引きずられて、画像に無い要素を残さないでください。',
+'添付画像と、画像読み取りエンジンが作成したプロンプト／ネガティブプロンプトを渡します。「渡されたタグを軽く整える」のではなく、画像と1つずつ照合し、誤認識タグ（例: ベースをguitar、ヘアピンをhat ornament、色や服装の取り違え等）は正しい表現へ修正・削除し、楽器・小物・髪飾りはONNXタグを破棄して画像優先で再命名し（弦楽器はネック・ボディ比（ネックが長く太い、弦が太く少ない等）から electric bass を優先して判定し、確信が持てない場合は根拠メモに判別理由を書いてください）、不足している特徴やキャラクター名を補完した最終版をJSONだけ返してください。説明文やコードブロックは付けないでください。エンジンのタグに引きずられて、画像に無い要素を残さないでください。',
 '出力モード: ' + modeLabel + '／プロンプトの言語: ' + langLabel + '。形式と言語は変えないでください。Tsubaki.2ルールと形式が衝突する場合はモード形式を優先してください。' + (req.mode === 'composition' ? '【】構図の見出し（【主題】【主体】【人物・表情】【服装・ポーズ】【背景・光】【構図・カメラ】【質感・スタイル】）と順序は維持してください。' : req.mode === 'sentence' ? '文章形式は自然な英語文（日本語指定時は日本語文）のままにし、タグ列にしないでください。' : 'タグ形式はカンマ区切りのタグ列のままにし、自然文にしないでください。'),
 (extraInstr.value.trim() ? '利用者の追加指示（全ての生成に共通。必ず反映してください。NSFW・無修正・ダーク等の明示指定はTsubaki.2ルールの限定発動条件(A)に該当します）:\n' + extraInstr.value.trim() : '利用者の追加指示: なし'),
 'mode_applied の判定: 追加指示または画像にNSFW・無修正・ダーク等の明示根拠がない限り mode_applied は "standard" 固定にしてください。曖昧な暗がり・影・肌色露出だけで "nsfw_dark" にしないでください。',
@@ -24345,11 +24348,26 @@ const prompt = pick('prompt','positive_prompt','positive','text');
 const negative = pick('negative','negative_prompt');
 if(!prompt) throw new Error('Geminiから整形結果が返ってきませんでした（prompt系の項目なし）。応答の先頭: ' + head + '［通信ログ: ' + history.join(' / ') + '］');
 if(prompt.length < req.prompt.length * 0.35) throw new Error('Geminiの整形結果が短すぎて要素が落ちている可能性があるため、エンジン結果を優先しました');
-const ch = (data && (data.identified_character || data.character)) || {};
-const identified = (ch.is_identified && Number(ch.confidence_percent) >= 85 && ch.character_name)
-? {name: String(ch.character_name), source: String(ch.source_title || ''), confidence: Number(ch.confidence_percent)}
+const chRaw = data && (data.identified_character || data.character);
+const ch = (chRaw && typeof chRaw === 'object') ? chRaw : {};
+const confNum = Number(ch.confidence_percent);
+const hasConf = ch.confidence_percent != null && ch.confidence_percent !== '' && Number.isFinite(confNum);
+const identified = (ch.is_identified && hasConf && confNum >= 85 && ch.character_name)
+? {name: String(ch.character_name), source: String(ch.source_title || ''), confidence: confNum}
 : null;
-return {prompt, negative, model: usedModel, uncertain: cleanStringArray(data && (data.uncertain_elements || data.uncertain)), identified, modeApplied: ((data.mode_applied || data.mode) === 'nsfw_dark') ? 'nsfw_dark' : 'standard', adjustmentNotes: pick('adjustment_notes','adjustmentNotes','notes'), evidenceSummary: pick('evidence_summary','evidenceSummary','evidence'), log: history.join(' / ') + ' / finishReason: ' + finishReason};
+// キャラ判定の切り分け用1行（未判定／85%未満で除外／特定 を即判別できる形）
+let characterJudgement;
+if(!chRaw || typeof chRaw !== 'object'){
+characterJudgement = 'キャラ判定: identified_characterが返ってきませんでした（未判定）。';
+}else if(identified){
+characterJudgement = 'キャラ判定: 特定（is_identified: true／確信度' + identified.confidence + '%）' + identified.name + (identified.source ? ' / ' + identified.source : '') + '。';
+}else if(hasConf && confNum >= 85 && !ch.character_name){
+characterJudgement = 'キャラ判定: 未特定（is_identified: ' + !!ch.is_identified + '／確信度' + confNum + '%／キャラ名なしのため除外）。';
+}else{
+characterJudgement = 'キャラ判定: 未特定（is_identified: ' + !!ch.is_identified + '／確信度' + (hasConf ? confNum + '%' : 'なし') + '／85%未満で除外）。';
+}
+if(window.__genLogFn) window.__genLogFn(characterJudgement);
+return {prompt, negative, model: usedModel, uncertain: cleanStringArray(data && (data.uncertain_elements || data.uncertain)), identified, characterJudgement, modeApplied: ((data.mode_applied || data.mode) === 'nsfw_dark') ? 'nsfw_dark' : 'standard', adjustmentNotes: pick('adjustment_notes','adjustmentNotes','notes'), evidenceSummary: pick('evidence_summary','evidenceSummary','evidence'), log: history.join(' / ') + ' / finishReason: ' + finishReason};
 };
 setInterval(refresh, 600);
 refresh();
