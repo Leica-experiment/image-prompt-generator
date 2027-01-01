@@ -142,6 +142,7 @@
   details.groupParent>summary .gtitle{font-weight:700;}
   .groupBody{margin-top:2px;}
   .groupBody details.seriesFold{background:var(--panel);}
+  .foldState{color:var(--muted);font-weight:400;font-size:12.5px;margin-left:6px;}
   .chipFilter{position:sticky;top:calc(6px + env(safe-area-inset-top));z-index:5;background:var(--panel);padding:6px 0;}
 
 /* 2027-01-01 Gemini搭載（自分のAPIキー入力式） */
@@ -195,7 +196,7 @@
   </div>
 
   <details class="fold" id="geminiBox">
-<summary>Geminiエンジン（自分のAPIキー）</summary>
+<summary><span>Geminiエンジン（自分のAPIキー）<span class="foldState" id="gmSummaryState"></span></span></summary>
 <p class="gmNote">全ての生成ボタン（タグ・文章・【】構図・自分で作成の決定）で、エンジンが作ったプロンプトとネガティブを画像と一緒にGoogleのGeminiへ送り、修正・追加・整形してから表示します。画像はGoogleに送信されます。無料枠では、送った内容がGoogleの製品改善に使われることがあります。APIキーはこの端末の中にだけ保存され、サイト側には送られません。課金を有効にしていない、無料枠のキーを使ってください（キーはGoogle AI Studioで作れます）。キーが未入力のときはエンジンだけの結果を表示します。</p>
 <div class="gmRow">
 <input type="password" id="gmKey" placeholder="Gemini APIキー" autocomplete="off">
@@ -211,7 +212,7 @@
 <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite（軽量・無料枠）</option>
 </select>
 </div>
-<p class="gmNote">Gemini整形は全生成で標準です（ON/OFFはありません）。生成後の修正提案やキャラクター選択の変更・言語切替は、無料枠を圧迫しないよう端末内だけの処理で、Geminiへは再送信しません（その場合、表示はエンジン側の組み立てに戻ります）。</p>
+<p class="gmNote">混雑・タイムアウト時は、自動で別の無料枠モデルへ1回だけ切り替えて試します。Gemini整形は全生成で標準です（ON/OFFはありません）。生成後の修正提案やキャラクター選択の変更・言語切替は、無料枠を圧迫しないよう端末内だけの処理で、Geminiへは再送信しません（その場合、表示はエンジン側の組み立てに戻ります）。</p>
 <details class="fold" id="gmSkillBox" style="margin-top:10px;">
 <summary>スキル搭載済み（10件）</summary>
 <p class="gmNote">生成の整形には、次のスキルの判断ルールを凝縮した指示と、PixAI Tsubaki.2（Proモード）のルールを組み込んだ指示を毎回添えています。</p>
@@ -277,7 +278,7 @@
     </details>
   </details>
   <details class="fold" id="suggestBox" hidden>
-    <summary>修正の提案 <button class="copy" id="suggestResetBtn">リセット</button></summary>
+    <summary><span>修正の提案<span class="foldState" id="suggestSelCount"></span></span> <button class="copy" id="suggestResetBtn">リセット</button></summary>
     <p>候補を押すと色が付いて、プロンプト（タグ・文章・日本語・3案すべて）に即反映されます。もう一度押すと外れます。</p>
     <div class="addrow" style="margin-top:10px;">
       <input type="text" id="fixInput" placeholder="直したい内容を入力（例: 背景を暖色に、座らせて、タバコを持たせて）" autocomplete="off">
@@ -288,7 +289,7 @@
     <div id="suggestGroups"></div>
       </details>
   <details class="fold" id="lineartBox" hidden>
-    <summary>線画調整</summary>
+    <summary><span>線画調整<span class="foldState" id="lineartSelCount"></span></span></summary>
     <p>通常の出力には入っていません。候補を押すと追加としてプロンプトに反映され、もう一度押すと外れます。</p>
     <div class="addrow chipFilter"><input type="search" id="lineartFilter" placeholder="候補を絞り込む（例: 水彩 / watercolor）" autocomplete="off"></div>
     <p class="filterNote" id="lineartFilterNote"></p>
@@ -23253,7 +23254,8 @@ function applyChipFilter(wrapId, inputId, noteId){
   if(!wrap || !input) return;
   const q = normFilter(input.value.trim());
   let shown = 0, total = 0;
-  wrap.querySelectorAll('details.seriesFold:not(.groupParent)').forEach(det=>{
+  const dets = [...wrap.querySelectorAll('details.seriesFold:not(.groupParent)')];
+  const hits = dets.map(det=>{
     const titleHit = q && normFilter(det.dataset.title || '').includes(q);
     let detShown = 0;
     det.querySelectorAll('button.chip').forEach(b=>{
@@ -23262,20 +23264,40 @@ function applyChipFilter(wrapId, inputId, noteId){
       b.style.display = hit ? '' : 'none';
       if(hit){ shown++; detShown++; }
     });
+    return detShown;
+  });
+  /* 2027-01-01 UI整理: 一致が多いときは全グループを開くと数万pxに伸びるため、
+     見出しだけ並べて閉じたままにし、一致件数を見出しに出す。少ないときだけ自動で開く */
+  const autoOpen = shown > 0 && shown <= 60;
+  dets.forEach((det, i)=>{
+    const detShown = hits[i];
     det.style.display = (!q || detShown > 0) ? '' : 'none';
-    if(q && detShown > 0) det.open = true;
-    if(!q) det.open = det.dataset.wasOpen === '1';
+    const gc = det.querySelector(':scope > summary .gcount');
+    if(gc){
+      if(gc.dataset.orig === undefined) gc.dataset.orig = gc.textContent;
+      gc.textContent = q ? detShown + '件一致' : gc.dataset.orig;
+    }
+    if(q) det.open = autoOpen && detShown > 0;
+    else det.open = det.dataset.wasOpen === '1';
   });
   wrap.querySelectorAll(':scope > details.groupParent').forEach(parent=>{
     const childVisible = [...parent.querySelectorAll('details.seriesFold')].some(d=>d.style.display !== 'none');
     parent.style.display = (!q || childVisible) ? '' : 'none';
+    const pgc = parent.querySelector(':scope > summary .gcount');
+    if(pgc){
+      if(pgc.dataset.orig === undefined) pgc.dataset.orig = pgc.textContent;
+      const pm = [...parent.querySelectorAll('details.seriesFold')].reduce((a,d)=>a+(hits[dets.indexOf(d)]||0),0);
+      pgc.textContent = q ? pm + '件一致' : pgc.dataset.orig;
+    }
     if(q && childVisible) parent.open = true;
     if(!q) parent.open = parent.dataset.wasOpen === '1';
   });
   const note = $(noteId);
-  if(note) note.textContent = q
-    ? '「' + input.value.trim() + '」に一致する候補 ' + shown + ' / ' + total + ' 件（選択状態は保持されます）'
-    : '';
+  if(note) note.textContent = !q ? ''
+    : shown === 0
+      ? '「' + input.value.trim() + '」に一致する候補はありません。別の言葉（日本語・英語タグ）で試すか、欄を空にすると全候補に戻ります。'
+      : '「' + input.value.trim() + '」に一致する候補 ' + shown + ' / ' + total + ' 件（選択状態は保持されます）'
+        + (autoOpen ? '' : '。候補が多いのでグループは閉じたままです。見出しの一致件数を見て開くか、もう少し絞ってください。');
 }
 /* 2026-12-31 UI整理: 基本グループを先に並べ、「追加」グループは親フォルダへまとめる。
    候補・選択状態・開閉の記憶は変えず、見せ方だけを変える */
@@ -23283,6 +23305,10 @@ function appendGrouped(wrap, entries, parentTitle, parentKey, filterId){
   entries.filter(e=>!e.extra).forEach(e=>wrap.append(e.det));
   const extra = entries.filter(e=>e.extra);
   if(!extra.length) return;
+  /* 2027-01-01 UI整理: 調査の周回順だとテーマが混ざるため、テーマ順・新しい周回順に並べ替える */
+  const themeOf = e => (e.det.dataset.title || '').replace(/追加.*$/, '');
+  const roundOf = e => { const m = (e.det.dataset.title || '').match(/追加(\d+)/); return m ? +m[1] : 0; };
+  extra.sort((a,b)=> themeOf(a).localeCompare(themeOf(b), 'ja') || roundOf(b) - roundOf(a));
   const parent = document.createElement('details');
   parent.className = 'seriesFold groupParent';
   parent.dataset.title = parentTitle;
@@ -23412,6 +23438,9 @@ function renderLineart(){
     entries.push({det, extra: g.title.includes('追加'), count: g.items.length,
       selected: g.items.filter(([label])=>appliedSuggest.has('線画:' + g.title + ':' + label)).length});
   });
+  const lc = $('lineartSelCount');
+  if(lc){ const n = [...appliedSuggest.keys()].filter(k=>k.startsWith('線画:')).length;
+    lc.textContent = n ? '・選択' + n + '件' : ''; }
   appendGrouped(wrap, entries, '追加候補（調査分）', '親:線画追加', 'lineartFilter');
   applyChipFilter('lineartGroups', 'lineartFilter', 'lineartFilterNote');
 }
@@ -23499,6 +23528,9 @@ function renderSuggest(){
     entries.push({det, extra: g.title.includes('追加'), count: g.items.length,
       selected: g.items.filter(([label])=>appliedSuggest.has(g.title + ':' + label)).length});
   });
+  const sc = $('suggestSelCount');
+  if(sc){ const n = [...appliedSuggest.keys()].filter(k=>!k.startsWith('線画:')).length;
+    sc.textContent = n ? '・選択' + n + '件' : ''; }
   appendGrouped(wrap, entries, '追加候補（調査分）', '親:修正追加', 'suggestFilter');
   applyChipFilter('suggestGroups', 'suggestFilter', 'suggestFilterNote');
 }
@@ -23701,7 +23733,7 @@ async function generate(mode){
       const enginePrompt = $('promptText').value, engineNegative = $('negativeText').value;
       setStatus('エンジン生成が終わりました。Geminiで整形中…');
       progressMap = {offset:0, scale:1};
-      retargetEstimate(60, 95, 20000);
+      retargetEstimate(60, 95, 25000);
       try{
         const refined = await window.__geminiRefine({mode, lang: tagLang, prompt: enginePrompt, negative: engineNegative, candidates});
         renderRefined(refined);
@@ -23971,7 +24003,7 @@ $('btnTag').disabled=true; $('btnSentence').disabled=true; $('btnComp').disabled
 const manualStartMsg = '「自分で作成（決定）」を開始: 添付画像' + images.length + '枚／モデル ' + (($('gmModel') && $('gmModel').value) || '未選択') + '／APIキーあり。自分で作成したプロンプトを、Geminiで整形中…';
 genLog(manualStartMsg);
 setStatus(manualStartMsg);
-beginEstimate(60, 95, 20000);
+beginEstimate(60, 95, 25000);
 try{
 const refined = await window.__geminiRefine({mode:'manual', lang: tagLang, prompt: enginePrompt, negative: engineNegative, candidates: (lastState && lastState.candidates) || []});
 renderRefined(refined);
@@ -24031,6 +24063,14 @@ const ks = hasKey
 : 'キーが入力されています。「保存」を押すとこの端末に保存されます。')
 : 'キーは未入力です。';
 if(keyState.textContent !== ks) keyState.textContent = ks;
+const gmSum = $('gmSummaryState');
+if(gmSum){
+  const parts = [];
+  if(hasKey) parts.push(savedKey === currentKey() ? 'キー保存済み' : 'キー入力済み・未保存');
+  if(extraInstr.value.trim()) parts.push('追加指示あり');
+  const t = parts.length ? '・' + parts.join('・') : '';
+  if(gmSum.textContent !== t) gmSum.textContent = t;
+}
 if(!status.dataset.keep){
 const st =!hasKey? 'APIキーを入力すると、全生成でGemini整形が標準になります。': '';
 if(status.textContent !== st) status.textContent = st;
@@ -24151,7 +24191,7 @@ return null;
 }
 async function callGemini(payloadObj, onStatus){
 const key = currentKey();
-// 429/503時の1回だけの切替先。キャラ識別の精度低下を避けるため通常Flash系を優先し、
+// 429/503・タイムアウト時の1回だけの切替先。キャラ識別の精度低下を避けるため通常Flash系を優先し、
 // flash-liteへは落とさない（選択モデル自体がliteのときは通常Flashへ上げる）
 const FALLBACK_MODEL = {
 'gemini-3.8-flash':'gemini-3.5-flash',
@@ -24160,9 +24200,10 @@ const FALLBACK_MODEL = {
 'gemini-3.5-flash-lite':'gemini-3.5-flash'
 };
 const selectedModel = modelSel.value;
-// 選択モデルを基本1回だけ呼ぶ。429/503のときのみ別モデルで最大1回だけ再試行する
-// （タイムアウト・400・403等では他モデルへ連鎖しない）
-const timeoutMs = (typeof window.__geminiTimeoutMs === 'number' && window.__geminiTimeoutMs > 0) ? window.__geminiTimeoutMs : 60000;
+// 選択モデルを基本1回だけ呼ぶ。429/503・タイムアウトのときのみ別モデルで最大1回だけ再試行する
+// （1モデルあたり30秒で打ち切り、切替先も30秒。400・403等では他モデルへ連鎖しない。
+//   実機で3.8が60秒返らず整形失敗になったため、30秒＋1回切替に変更）
+const timeoutMs = (typeof window.__geminiTimeoutMs === 'number' && window.__geminiTimeoutMs > 0) ? window.__geminiTimeoutMs : 30000;
 let res = null, body = {}, usedModel = selectedModel;
 let cancelled = false, currentCtrl = null;
 const history = [];
@@ -24258,8 +24299,17 @@ log('利用者が中止（' + usedModel + '）');
 throw new Error('Gemini整形を中止しました。［通信ログ: ' + history.join(' / ') + '］');
 }
 if(err && err.name === 'GeminiTimeout'){
-log('タイムアウト（' + usedModel + '、' + Math.round(timeoutMs/1000) + '秒。他モデルへは連鎖しません）');
-throw new Error('Geminiの応答が' + Math.round(timeoutMs/1000) + '秒以内に返ってきませんでした。少し待ってからもう一度試してください。［通信ログ: ' + history.join(' / ') + '］');
+log('タイムアウト（' + usedModel + '、' + Math.round(timeoutMs/1000) + '秒）');
+if(!retriedOtherModel){
+const next = FALLBACK_MODEL[selectedModel] || 'gemini-3.5-flash';
+retriedOtherModel = true;
+log('モデル切替: ' + usedModel + ' → ' + next + '（タイムアウトのため1回だけ再試行）');
+if(onStatus) onStatus('応答が遅いため別のモデル（' + next + '）で1回だけ試しています…［' + history.join(' / ') + '］');
+attemptModel = next;
+continue;
+}
+log('切替先でもタイムアウトのため整形を打ち切り（' + usedModel + '）');
+throw new Error('Geminiの応答が2モデルとも' + Math.round(timeoutMs/1000) + '秒以内に返ってきませんでした。少し待ってからもう一度試してください。［通信ログ: ' + history.join(' / ') + '］');
 }
 throw err;
 }
