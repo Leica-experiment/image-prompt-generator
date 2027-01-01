@@ -23861,12 +23861,18 @@ status.textContent = 'Geminiに画像を送って読み取っています…';
 status.classList.remove('err');
 try{
 const parts = [{text: INSTRUCTION},...images.map(imagePart)];
-const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/' + modelSel.value + ':generateContent';
 const payload = JSON.stringify({
 contents:[{parts}],
 generationConfig:{responseMimeType:'application/json'}
 });
-let res;
+// 選択モデルが混雑（5xx）なら、無料枠の別モデルへ順に切り替えて再試行する
+const FALLBACK_MODELS = ['gemini-3.6-flash','gemini-3.5-flash','gemini-3.5-flash-lite'];
+const modelsToTry = [modelSel.value,...FALLBACK_MODELS.filter(m=>m !== modelSel.value)];
+let res = null, body = {}, usedModel = modelSel.value;
+for(let mi = 0; mi < modelsToTry.length; mi++){
+usedModel = modelsToTry[mi];
+if(mi > 0) status.textContent = '混雑しているため別のモデル（' + usedModel + '）で試しています…';
+const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/' + usedModel + ':generateContent';
 try{
 res = await fetch(endpoint, {
 method:'POST',
@@ -23883,14 +23889,18 @@ headers:{'Content-Type':'application/json'},
 body: payload
 });
 }
-const body = await res.json().catch(()=>({}));
+body = await res.json().catch(()=>({}));
+if(res.ok) break;
+if(res.status >= 500 && mi < modelsToTry.length - 1) continue;
+break;
+}
 if(!res.ok){
 const msg = (body.error && body.error.message) || '';
 let jp;
 if(res.status === 400) jp = 'リクエストが受け付けられませんでした。キーの形式やモデルの指定を確認してください。';
 else if(res.status === 401 || res.status === 403) jp = 'APIキーが正しくないか、このキーでは使えません。AI Studioでキーを確認してください。';
 else if(res.status === 429) jp = '無料枠の上限に達しました。しばらく待つか、別のモデルを選んでください。';
-else if(res.status >= 500) jp = 'Gemini側で一時的なエラーが起きています。少し待ってからもう一度試してください。';
+else if(res.status >= 500) jp = 'Geminiのモデルが混雑しています。別のモデルでも試しましたが読み取れませんでした。少し待ってからもう一度試してください。';
 else jp = 'Geminiへの接続でエラーが起きました。';
 throw new Error(jp + (msg? '（' + msg + '）': ''));
 }
@@ -23911,7 +23921,9 @@ $('gmSentence').value = ''; $('gmComp').value = ''; $('gmNegative').value = '';
 }
 results.hidden = false;
 status.dataset.keep = '1';
-status.textContent = '読み取りが終わりました。下に結果が出ています。';
+status.textContent = (usedModel !== modelSel.value
+? '混雑していたため ' + usedModel + ' で読み取りました。下に結果が出ています。'
+: '読み取りが終わりました（' + usedModel + '）。下に結果が出ています。');
 results.scrollIntoView({behavior:'smooth', block:'start'});
 }catch(e){
 status.dataset.keep = '1';
