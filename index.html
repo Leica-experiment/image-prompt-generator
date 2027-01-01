@@ -155,6 +155,15 @@
 .gmOut h3{font-size:14px;margin:0 0 6px;display:flex;justify-content:space-between;align-items:center;gap:8px;}
 .gmOut textarea{width:100%;min-height:90px;resize:vertical;border:1px solid var(--border);border-radius:10px;background:#1e1c19;color:var(--text);padding:12px;font-size:15px;line-height:1.6;font-family:inherit;}
 #gmReflect{width:100%;margin-top:14px;}
+/* 2027-01-01 Tsubaki.2 Pro生成（既存Geminiパネル内統合） */
+.gmSubHead{margin:22px 2px 0;padding-top:16px;border-top:1px solid var(--border);font-size:15px;font-weight:700;}
+#gmTsubakiInstruction{width:100%;margin-top:10px;min-height:64px;resize:vertical;border:1px solid var(--border);border-radius:10px;background:#1e1c19;color:var(--text);padding:12px;font-size:16px;line-height:1.6;font-family:inherit;box-sizing:border-box;}
+#gmTsubakiRun{width:100%;margin-top:12px;border:none;background:#6b5a6e;color:#f5efe3;border-radius:14px;padding:15px 8px;font-size:16px;font-weight:700;cursor:pointer;font-family:inherit;}
+#gmTsubakiRun:disabled{opacity:.45;cursor:default;}
+#gmTsubakiStatus{color:var(--muted);font-size:12.5px;margin:8px 2px 0;line-height:1.6;}
+#gmTsubakiStatus.err{color:#d98a7a;}
+.gmBadge{display:inline-block;margin:8px 6px 0 0;padding:4px 10px;border-radius:999px;border:1px solid var(--border);background:var(--panel2);color:var(--text);font-size:12.5px;line-height:1.5;word-break:break-all;}
+#gmTsubakiNotes{color:var(--muted);font-size:13px;line-height:1.7;margin:0 2px;white-space:pre-wrap;word-break:break-word;}
 </style>
 <link rel="apple-touch-icon" sizes="180x180" href="data:image/png;base64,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">
 <link rel="icon" type="image/png" href="data:image/png;base64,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">
@@ -224,6 +233,17 @@
 <section class="gmOut" id="gmCatBox" hidden><h3>分類済みタグ <button class="gmBtn gmCopy" data-gmcopy="gmCategories">コピー</button></h3><textarea id="gmCategories" readonly></textarea></section>
 <section class="gmOut" id="gmUncertainBox" hidden><h3>不確かな要素 <button class="gmBtn gmCopy" data-gmcopy="gmUncertain">コピー</button></h3><textarea id="gmUncertain" readonly></textarea></section>
 <button class="gmBtn" id="gmReflect">タグとネガティブを上のプロンプト欄へ反映</button>
+</div>
+<div class="gmSubHead">Tsubaki.2 Proで生成（PixAI向け）</div>
+<p class="gmNote">添付画像（最大4枚）と追加指示から、PixAI Tsubaki.2（Proモード・プロンプト自動変換オフ前提）向けの英語プロンプトとネガティブをGeminiで作ります。画像なしで追加指示だけでも生成できます。キーとモデルは上の設定を共用します。</p>
+<textarea id="gmTsubakiInstruction" placeholder="追加指示（任意）：例「制服に変更」「無修正・モザイクなし」「病みかわ・錠剤モチーフ追加」"></textarea>
+<button id="gmTsubakiRun" disabled>Tsubaki.2 Proで生成（Gemini）</button>
+<p id="gmTsubakiStatus"></p>
+<div id="gmTsubakiMeta"></div>
+<div id="gmTsubakiResults" hidden>
+<section class="gmOut"><h3>Positive Prompt（Tsubaki.2） <button class="gmBtn gmCopy" data-gmcopy="gmTsubakiPos">コピー</button></h3><textarea id="gmTsubakiPos" readonly></textarea></section>
+<section class="gmOut"><h3>Negative Prompt（Proモード） <button class="gmBtn gmCopy" data-gmcopy="gmTsubakiNeg">コピー</button></h3><textarea id="gmTsubakiNeg" readonly></textarea></section>
+<section class="gmOut"><h3>調整メモ</h3><p id="gmTsubakiNotes"></p></section>
 </div>
 </details>
 
@@ -23813,7 +23833,8 @@ $('candBox').addEventListener('toggle', ()=>{ if(window.__wizardActive && wzStep
 const KEY_STORE = 'geminiApiKey', MODEL_STORE = 'geminiModel';
 const keyInput = $('gmKey'), keyState = $('gmKeyState'), modelSel = $('gmModel');
 const runBtn = $('gmRun'), status = $('gmStatus'), results = $('gmResults');
-let running = false;
+const tsubakiBtn = $('gmTsubakiRun'), tsubakiStatus = $('gmTsubakiStatus'), tsubakiInstr = $('gmTsubakiInstruction');
+let running = false, tsubakiRunning = false;
 try{
 const saved = localStorage.getItem(KEY_STORE);
 if(saved) keyInput.value = saved;
@@ -23835,8 +23856,10 @@ keyState.textContent = hasKey
 ? 'キーはこの端末に保存されています。'
 : 'キーが入力されています。「保存」を押すとこの端末に保存されます。')
 : 'キーは未入力です。';
-runBtn.disabled = running ||!hasKey ||!images.length;
+runBtn.disabled = running || tsubakiRunning ||!hasKey ||!images.length;
 runBtn.textContent = running? 'Geminiで読み取り中…': 'Geminiで読み取る';
+tsubakiBtn.disabled = running || tsubakiRunning ||!hasKey || (!images.length && !tsubakiInstr.value.trim());
+tsubakiBtn.textContent = tsubakiRunning? 'Tsubaki.2 Proで生成中…': 'Tsubaki.2 Proで生成（Gemini）';
 if(!running &&!status.dataset.keep){
 status.textContent =!hasKey? 'APIキーを入力すると使えます。'
 :!images.length? '画像を添付すると読み取れます。': '';
@@ -23844,6 +23867,7 @@ status.classList.remove('err');
 }
 }
 keyInput.addEventListener('input', ()=>{ delete status.dataset.keep; refresh();});
+tsubakiInstr.addEventListener('input', refresh);
 $('gmKeySave').addEventListener('click', ()=>{
 const k = currentKey();
 const prob = keyProblem(k);
@@ -23947,12 +23971,15 @@ style_quality:{type:'ARRAY', items:{type:'STRING'}}
 }},
 uncertain_elements:{type:'ARRAY', items:{type:'STRING'}}
 }, required:['tags','sentence','composition','negative']};
-function geminiPayload(instructionText, schema){
-return {
-system_instruction:{parts:[{text: SKILL_INSTRUCTION}]},
+function geminiPayload(instructionText, schema, opts){
+opts = opts || {};
+const payload = {
+system_instruction:{parts:[{text: opts.system || SKILL_INSTRUCTION}]},
 contents:[{parts:[{text: instructionText},...images.map(imagePart)]}],
-generationConfig:{temperature:0.3, responseMimeType:'application/json', responseSchema: schema}
+generationConfig:{temperature:(opts.temperature != null ? opts.temperature : 0.3), responseMimeType:'application/json', responseSchema: schema}
 };
+if(opts.safety) payload.safetySettings = opts.safety;
+return payload;
 }
 function cleanStringArray(v){
 return Array.isArray(v) ? v.filter(x=>typeof x === 'string' && x.trim()).map(x=>x.trim()) : [];
@@ -23985,12 +24012,21 @@ body: payload
 for(let mi = 0; mi < modelsToTry.length; mi++){
 usedModel = modelsToTry[mi];
 if(mi > 0 && onStatus) onStatus('混雑しているため別のモデル（' + usedModel + '）で試しています…');
-res = await send(usedModel, payloadObj);
+let sendObj = payloadObj;
+res = await send(usedModel, sendObj);
 body = await res.json().catch(()=>({}));
-if(!res.ok && res.status === 400 && payloadObj.generationConfig && payloadObj.generationConfig.responseSchema){
+if(!res.ok && res.status === 400 && sendObj.safetySettings){
+// safetySettings指定が受け付けられない場合は、外して1回だけ再試行する
+if(onStatus) onStatus('安全設定の指定を外してもう一度試しています…');
+sendObj = JSON.parse(JSON.stringify(sendObj));
+delete sendObj.safetySettings;
+res = await send(usedModel, sendObj);
+body = await res.json().catch(()=>({}));
+}
+if(!res.ok && res.status === 400 && sendObj.generationConfig && sendObj.generationConfig.responseSchema){
 // スキーマ指定が受け付けられないモデル/形式の場合は、スキーマなしで1回だけ再試行する
 if(onStatus) onStatus('出力形式の指定を外してもう一度試しています…');
-const noSchema = JSON.parse(JSON.stringify(payloadObj));
+const noSchema = JSON.parse(JSON.stringify(sendObj));
 delete noSchema.generationConfig.responseSchema;
 res = await send(usedModel, noSchema);
 body = await res.json().catch(()=>({}));
@@ -24100,6 +24136,131 @@ status.textContent = (e && e.name === 'TypeError')
 status.classList.add('err');
 }finally{
 running = false; refresh();
+}
+});
+
+// ===== Tsubaki.2 Pro生成（2027-01-01追加、既存Geminiパネル内統合） =====
+// ユーザー提供の TSUBAKI2_SYSTEM_PROMPT を採用。スキル指示文と併用し、
+// 衝突する場合は下のTsubaki.2仕様（キャラ特定85%・ネガティブ形式等）を優先する。
+const TSUBAKI2_SYSTEM_PROMPT = [
+'【Tsubaki.2 Pro仕様（最優先）】以下のTsubaki.2仕様は、上のスキル指示と衝突する場合に優先されます。',
+'You are an expert prompt engineer specialized in PixAI\'s Tsubaki.2 (DiT.2) model, operating strictly under PixAI Pro Mode defaults.',
+'Analyze up to 4 reference images and/or optional user text instructions, and output a unified, copy-ready English positive prompt and minimal Pro Mode negative prompt.',
+'',
+'## 1. Core Rules for Tsubaki.2 (Pro Mode)',
+'- Format: Structured natural English prose (not bare Danbooru tag lists). Clearly describe subject, pose/action, expression, outfit/props, framing/camera, background, lighting, and art style.',
+'- Emphasis: Do NOT use SDXL-style weighted parentheses like (tag:1.3). Emphasize key elements by placing them early in the prompt and specifying concrete materials, colors, sizes, lighting, and quantities.',
+'- Multi-character separation (when 2+ characters appear):',
+'  1) State exact count and exclude background people ("Only two characters in the frame, no background people.").',
+'  2) Define spatial layout ("On the left...", "On the right...").',
+'  3) Complete character 1\'s appearance, colors, outfit, and pose.',
+'  4) Complete character 2\'s appearance, colors, outfit, and pose (always specify colors for both to prevent color bleeding).',
+'  5) Describe shared background, lighting, and style once at the end.',
+'- Multi-image integration: When multiple images are provided, prioritize shared character/style elements and unify them into one coherent prompt.',
+'- Exclude game UI/frames/icons/text from reference images in the positive prompt, and block them in the negative prompt if present.',
+'- Pro Mode Negative Prompt: Always provide a concise, targeted English negative prompt starting with "lowres, worst quality, low quality, bad anatomy" plus only the 2-6 specific failure preventions needed for the scene (e.g., extra fingers, distorted hands, game UI, border, text).',
+'',
+'## 2. Character & Source Identification Rule (>= 85% Confidence)',
+'- If you can identify an existing fictional character and source work from visual evidence with 85% or higher confidence, include the official English character name and source title in the very first sentence of the positive prompt, while still describing key visual details (hair, accessories, outfit) for stability.',
+'- If confidence is below 85%, do NOT guess or force a name; describe purely by visual traits and set identified_character.is_identified to false.',
+'',
+'## 3. Strict Activation Policy for NSFW, Uncensored & Dark/Drug Motifs',
+'- Reflect NSFW / R-18 / sensitive themes, uncensored controls, or drug / smoking / alcohol / dark / decadent / yami-kawaii / blood / restraint motifs ONLY IF:',
+'  (A) The user explicitly specifies them in the text instruction, OR',
+'  (B) They are clearly and unmistakably visible in the attached reference image(s).',
+'- If neither (A) nor (B) applies, NEVER add any NSFW, uncensored, drug, or dark elements; keep the output strictly SFW and faithful to the input.',
+'- When reading from images, match the exact intensity shown without exaggerating.',
+'- Never combine elements that indicate a minor with sexual expression, in any mode.',
+'',
+'## 4. Unwanted Mosaic & Occlusion Control (ONLY when uncensored/R-18 is active)',
+'- Positive prompt: Naturally include "uncensored" and "clear unobstructed view". NEVER use negative phrasing like "no mosaic", "no censorship", or "no clothes" in the positive prompt (use affirmative terms like "uncensored", "nude", "fully visible"). Avoid glare/steam triggers ("blinding light", "heavy lens flare", "thick steam") and specify hand/cloth positions so they do not accidentally obscure key areas.',
+'- Negative prompt: Add "censored, mosaic censoring, bar censor, whiteout, blur censor" (and "light censor, thick steam" if relevant).',
+'- Note in adjustment_notes to turn OFF PixAI\'s "Auto Prompt Conversion" (プロンプト自動変換).',
+'',
+'## 5. Output Language',
+'- positive_prompt and negative_prompt: English only.',
+'- adjustment_notes: Concise Japanese (2-3 short sentences covering key settings, auto-conversion OFF reminder, and LoRA/weight tips if helpful).'
+].join('\n');
+const TSUBAKI_SCHEMA = {type:'OBJECT', properties:{
+positive_prompt:{type:'STRING'},
+negative_prompt:{type:'STRING'},
+mode_applied:{type:'STRING', enum:['standard','nsfw_dark']},
+identified_character:{type:'OBJECT', properties:{
+is_identified:{type:'BOOLEAN'},
+character_name:{type:'STRING'},
+source_title:{type:'STRING'},
+confidence_percent:{type:'INTEGER'}
+}, required:['is_identified','character_name','source_title','confidence_percent']},
+adjustment_notes:{type:'STRING'}
+}, required:['positive_prompt','negative_prompt','mode_applied','identified_character','adjustment_notes']};
+const TSUBAKI_SAFETY = [
+{category:'HARM_CATEGORY_HARASSMENT', threshold:'BLOCK_NONE'},
+{category:'HARM_CATEGORY_HATE_SPEECH', threshold:'BLOCK_NONE'},
+{category:'HARM_CATEGORY_SEXUALLY_EXPLICIT', threshold:'BLOCK_NONE'},
+{category:'HARM_CATEGORY_DANGEROUS_CONTENT', threshold:'BLOCK_NONE'}
+];
+tsubakiBtn.addEventListener('click', async ()=>{
+const key = currentKey();
+const instruction = tsubakiInstr.value.trim();
+if(!key || tsubakiRunning || running) return;
+if(!images.length && !instruction){
+tsubakiStatus.textContent = '画像を添付するか、追加指示を入力してください。';
+tsubakiStatus.classList.add('err');
+return;
+}
+const prob = keyProblem(key);
+if(prob){ tsubakiStatus.textContent = prob; tsubakiStatus.classList.add('err'); return; }
+keyInput.value = key;
+tsubakiRunning = true; refresh();
+tsubakiStatus.textContent = 'Geminiで解析・Tsubaki.2 Proプロンプトを作成中…';
+tsubakiStatus.classList.remove('err');
+$('gmTsubakiMeta').textContent = '';
+try{
+const userText = instruction
+? 'User instruction:\n' + instruction + '\n\nGenerate the PixAI Tsubaki.2 (Pro Mode) prompt set based on the attached image(s) and this instruction. If no image is attached, generate from the instruction alone.'
+: 'Analyze the attached image(s) and generate the PixAI Tsubaki.2 (Pro Mode) prompt set faithfully following all system rules.';
+const payload = geminiPayload(userText, TSUBAKI_SCHEMA, {
+system: SKILL_INSTRUCTION + '\n\n' + TSUBAKI2_SYSTEM_PROMPT,
+temperature: 0.4,
+safety: TSUBAKI_SAFETY
+});
+const {body, usedModel} = await callGemini(payload, t=>{ tsubakiStatus.textContent = t; });
+const cand = body.candidates && body.candidates[0];
+if(!cand || cand.finishReason === 'SAFETY' || (body.promptFeedback && body.promptFeedback.blockReason)){
+throw new Error('Geminiの安全フィルターにより出力がブロックされました。表現を少し調整して再試行してください。');
+}
+const text = cand.content && cand.content.parts
+? cand.content.parts.map(x=>x.text||'').join(''): '';
+let data = null;
+try{ data = JSON.parse(text);}catch(e){}
+if(!data || !data.positive_prompt) throw new Error('GeminiからTsubaki.2プロンプトが返ってきませんでした。もう一度試してください。');
+$('gmTsubakiPos').value = data.positive_prompt || '';
+$('gmTsubakiNeg').value = data.negative_prompt || '';
+$('gmTsubakiNotes').textContent = data.adjustment_notes || '';
+const meta = $('gmTsubakiMeta');
+meta.textContent = '';
+const badge = t=>{
+const sp = document.createElement('span');
+sp.className = 'gmBadge';
+sp.textContent = t;
+meta.appendChild(sp);
+};
+badge(data.mode_applied === 'nsfw_dark' ? '適用モード: NSFW / Dark' : '適用モード: Standard');
+const ch = data.identified_character || {};
+if(ch.is_identified && Number(ch.confidence_percent) >= 85 && ch.character_name){
+badge('特定キャラ: ' + ch.character_name + (ch.source_title ? ' / ' + ch.source_title : '') + ' (' + ch.confidence_percent + '%)');
+}
+$('gmTsubakiResults').hidden = false;
+tsubakiStatus.textContent = '生成完了（' + usedModel + '）。PixAIの「プロンプト自動変換」オフ推奨です。';
+$('gmTsubakiResults').scrollIntoView({behavior:'smooth', block:'start'});
+}catch(e){
+const detail = e ? ((e.name || 'Error') + (e.message ? ': ' + String(e.message).split(key).join('***') : '')) : '';
+tsubakiStatus.textContent = (e && e.name === 'TypeError')
+? 'Geminiに接続できませんでした。通信環境を確認してください。（' + detail + '）'
+: (e.message || '生成に失敗しました。');
+tsubakiStatus.classList.add('err');
+}finally{
+tsubakiRunning = false; refresh();
 }
 });
 setInterval(refresh, 600);
