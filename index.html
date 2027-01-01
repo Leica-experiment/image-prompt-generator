@@ -58,6 +58,8 @@
   #barWrap{flex:1; height:8px; background:var(--panel2); border:1px solid var(--border); border-radius:999px; overflow:hidden;}
   #barPct{flex:none; min-width:42px; text-align:right; color:var(--muted); font-size:13px; font-variant-numeric:tabular-nums;}
   #bar{height:100%; width:0%; background:var(--clay); transition:width .2s;}
+  #btnCancelRefine{flex:none; appearance:none; border:1px solid var(--border); background:var(--panel2); color:var(--text); border-radius:999px; padding:6px 14px; font-size:13px; cursor:pointer; font-family:inherit;}
+  #btnCancelRefine:active{background:var(--border);}
   .out{margin-top:20px; background:var(--panel); border:1px solid var(--border); border-radius:16px; padding:16px;}
   .out h2{font-size:15px; margin:0 0 8px; display:flex; justify-content:space-between; align-items:center;}
   .out textarea{
@@ -251,7 +253,7 @@
     </div>
   </div>
   <p id="status"></p>
-  <div id="barRow"><div id="barWrap"><div id="bar"></div></div><span id="barPct"></span></div>
+  <div id="barRow"><div id="barWrap"><div id="bar"></div></div><span id="barPct"></span><button id="btnCancelRefine" hidden>整形を中止</button></div>
 
   <details class="fold" id="outPrompt" hidden open>
     <summary><span id="promptTitle">プロンプト</span> <button class="copy" data-copy="promptText">コピー</button></summary>
@@ -421,6 +423,18 @@ function failEstimate(){
   progressMap = {offset:0, scale:1};
   setProgress(null);
 }
+// Gemini整形の手動キャンセル（ボタンは整形中だけ表示。押すと中止してエンジン結果を表示）
+window.__geminiCancelFn = null;
+window.__setCancelVisible = function(show){
+  const b = $('btnCancelRefine');
+  if(b) b.hidden = !show;
+};
+(function(){
+  const b = $('btnCancelRefine');
+  if(b) b.addEventListener('click', ()=>{
+    if(window.__geminiCancelFn){ genLog('利用者がGemini整形を中止しました'); window.__geminiCancelFn(); }
+  });
+})();
 window.__beginEstimate = beginEstimate;
 window.__retargetEstimate = retargetEstimate;
 window.__finishEstimate = finishEstimate;
@@ -23672,7 +23686,7 @@ async function generate(mode){
       const enginePrompt = $('promptText').value, engineNegative = $('negativeText').value;
       setStatus('エンジン生成が終わりました。Geminiで整形中…');
       progressMap = {offset:0, scale:1};
-      retargetEstimate(60, 95, 6000);
+      retargetEstimate(60, 95, 20000);
       try{
         const refined = await window.__geminiRefine({mode, lang: tagLang, prompt: enginePrompt, negative: engineNegative, candidates});
         renderRefined(refined);
@@ -23942,7 +23956,7 @@ $('btnTag').disabled=true; $('btnSentence').disabled=true; $('btnComp').disabled
 const manualStartMsg = '「自分で作成（決定）」を開始: 添付画像' + images.length + '枚／モデル ' + (($('gmModel') && $('gmModel').value) || '未選択') + '／APIキーあり。自分で作成したプロンプトを、Geminiで整形中…';
 genLog(manualStartMsg);
 setStatus(manualStartMsg);
-beginEstimate(60, 95, 6000);
+beginEstimate(60, 95, 20000);
 try{
 const refined = await window.__geminiRefine({mode:'manual', lang: tagLang, prompt: enginePrompt, negative: engineNegative, candidates: (lastState && lastState.candidates) || []});
 renderRefined(refined);
@@ -24099,7 +24113,7 @@ opts = opts || {};
 const payload = {
 system_instruction:{parts:[{text: opts.system || (SKILL_INSTRUCTION + '\n\n' + TSUBAKI2_RULES)}]},
 contents:[{parts:[{text: instructionText},...images.map(im=>imagePart(im, opts.imageMax, opts.imageQuality))]}],
-generationConfig:{temperature:(opts.temperature != null ? opts.temperature : 0.3), thinkingConfig:{thinkingBudget:0}, responseMimeType:'application/json', responseSchema: schema}
+generationConfig:{temperature:(opts.temperature != null ? opts.temperature : 0.3), responseMimeType:'application/json', responseSchema: schema}
 };
 payload.safetySettings = opts.safety || GEMINI_SAFETY;
 return payload;
@@ -24108,21 +24122,39 @@ function cleanStringArray(v){
 return Array.isArray(v) ? v.filter(x=>typeof x === 'string' && x.trim()).map(x=>x.trim()) : [];
 }
 
+// モデル系列ごとの思考設定（非対応パラメータを送って初回400になるのを防ぐ）
+// gemini-2.5系: thinkingBudget:0 ／ gemini-3系: thinkingLevel:'minimal' ／ 未知の系列: 送らない
+function thinkingConfigFor(model){
+if(/^gemini-2\.5/.test(model)) return {thinkingBudget:0};
+if(/^gemini-3/.test(model)) return {thinkingLevel:'minimal'};
+return null;
+}
 async function callGemini(payloadObj, onStatus){
 const key = currentKey();
 const FALLBACK_MODELS = ['gemini-3.6-flash','gemini-3.5-flash','gemini-3.5-flash-lite'];
-const modelsToTry = [modelSel.value,...FALLBACK_MODELS.filter(m=>m !== modelSel.value)];
-const timeoutMs = (typeof window.__geminiTimeoutMs === 'number' && window.__geminiTimeoutMs > 0) ? window.__geminiTimeoutMs : 10000;
-let res = null, body = {}, usedModel = modelSel.value, lastTimeout = false;
+const selectedModel = modelSel.value;
+// 選択モデルを基本1回だけ呼ぶ。429/503のときのみ別モデルで最大1回だけ再試行する
+// （タイムアウト・400・403等では他モデルへ連鎖しない）
+const timeoutMs = (typeof window.__geminiTimeoutMs === 'number' && window.__geminiTimeoutMs > 0) ? window.__geminiTimeoutMs : 60000;
+let res = null, body = {}, usedModel = selectedModel;
+let cancelled = false, currentCtrl = null;
 const history = [];
 const log = m=>{ history.push(m); if(window.__genLogFn) window.__genLogFn(m); };
+window.__geminiCancelFn = ()=>{ cancelled = true; if(currentCtrl) currentCtrl.abort(); };
+if(window.__setCancelVisible) window.__setCancelVisible(true);
 async function sendOnce(url, headers, payload){
 const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+currentCtrl = ctrl;
 const timer = ctrl ? setTimeout(()=>ctrl.abort(), timeoutMs) : null;
 try{
 return await fetch(url, {method:'POST', headers, body: payload, signal: ctrl ? ctrl.signal : undefined});
 }catch(err){
 if(err && (err.name === 'AbortError' || err.name === 'TimeoutError')){
+if(cancelled){
+const ce = new Error('Gemini整形を中止しました。');
+ce.name = 'GeminiCancelled';
+throw ce;
+}
 const te = new Error('Geminiの応答が' + Math.round(timeoutMs/1000) + '秒以内に返ってきませんでした。');
 te.name = 'GeminiTimeout';
 throw te;
@@ -24130,6 +24162,7 @@ throw te;
 throw err;
 }finally{
 if(timer) clearTimeout(timer);
+currentCtrl = null;
 }
 }
 async function send(model, obj){
@@ -24143,22 +24176,30 @@ if(onStatus) onStatus('接続方法を変えてもう一度試しています…
 return await sendOnce(endpoint + '?key=' + encodeURIComponent(key), {'Content-Type':'application/json'}, payload);
 }
 }
-for(let mi = 0; mi < modelsToTry.length; mi++){
-usedModel = modelsToTry[mi];
-if(mi > 0){
-log('モデル切替: ' + modelsToTry[mi-1] + ' → ' + usedModel + (lastTimeout ? '（タイムアウト）' : '（混雑/エラー）'));
-if(onStatus) onStatus((lastTimeout
-? '応答が遅いため別のモデル（' + usedModel + '）で試しています…'
-: '混雑しているため別のモデル（' + usedModel + '）で試しています…') + '［' + history.join(' / ') + '］');
+async function readBody(r, model){
+const raw = await r.text().catch(()=> '');
+let parsed = {}, parseOk = true;
+try{ parsed = raw ? JSON.parse(raw) : {}; }catch(e){ parseOk = false; }
+log('HTTP ' + r.status + '本文: ' + raw.length + '文字／JSONパース' + (parseOk ? '成功' : '失敗') + '（' + model + '）');
+return parsed;
 }
-log('Geminiへ送信: モデル ' + usedModel);
-lastTimeout = false;
 try{
-let sendObj = payloadObj;
+let attemptModel = selectedModel;
+let retriedOtherModel = false;
+for(;;){
+usedModel = attemptModel;
+log('Geminiへ送信: モデル ' + usedModel);
+// モデル系列に合った思考設定だけを付ける（元payloadは書き換えない）
+let sendObj = JSON.parse(JSON.stringify(payloadObj));
+const tc = thinkingConfigFor(usedModel);
+if(tc) sendObj.generationConfig.thinkingConfig = tc;
+else delete sendObj.generationConfig.thinkingConfig;
+const stripped = [];
+try{
 res = await send(usedModel, sendObj);
 log('HTTP ' + res.status + '（' + usedModel + '）');
-body = await res.json().catch(()=>({}));
-// 400の場合は指定を1つずつ外して再試行する（安全設定→思考設定→出力形式の順）
+body = await readBody(res, usedModel);
+// 400の場合は指定を1つずつ外して同一モデル内で再試行する（安全設定→思考設定→出力形式の順）
 const stripSteps = [
 ['safetySettings', '安全設定の指定を外してもう一度試しています…', o=>{ delete o.safetySettings; }],
 ['thinkingConfig', '思考設定の指定を外してもう一度試しています…', o=>{ if(o.generationConfig) delete o.generationConfig.thinkingConfig; }],
@@ -24168,26 +24209,39 @@ for(const [field, note, strip] of stripSteps){
 const present = field === 'safetySettings' ? !!sendObj.safetySettings
 : !!(sendObj.generationConfig && sendObj.generationConfig[field]);
 if(res.ok || res.status !== 400 || !present) continue;
-log('HTTP 400のため ' + field + ' を外して再試行');
+log('HTTP 400のため ' + field + ' を外して再試行（同一モデル ' + usedModel + '）');
 if(onStatus) onStatus(note + '［' + history.join(' / ') + '］');
 sendObj = JSON.parse(JSON.stringify(sendObj));
 strip(sendObj);
+stripped.push(field);
 res = await send(usedModel, sendObj);
 log('HTTP ' + res.status + '（' + usedModel + '、' + field + 'なし）');
-body = await res.json().catch(()=>({}));
+body = await readBody(res, usedModel);
 }
+if(res.ok && stripped.length) log('外した指定: ' + stripped.join(', ') + '（外してHTTP ' + res.status + 'に到達）');
 }catch(err){
+if(err && err.name === 'GeminiCancelled'){
+log('利用者が中止（' + usedModel + '）');
+throw new Error('Gemini整形を中止しました。［通信ログ: ' + history.join(' / ') + '］');
+}
 if(err && err.name === 'GeminiTimeout'){
-log('タイムアウト（' + usedModel + '、' + Math.round(timeoutMs/1000) + '秒）');
-lastTimeout = true;
-res = null; body = {};
-if(mi < modelsToTry.length - 1) continue;
-throw new Error('Geminiの応答が遅く、別のモデルでも試しましたが時間内に返ってきませんでした。少し待ってからもう一度試してください。［通信ログ: ' + history.join(' / ') + '］');
+log('タイムアウト（' + usedModel + '、' + Math.round(timeoutMs/1000) + '秒。他モデルへは連鎖しません）');
+throw new Error('Geminiの応答が' + Math.round(timeoutMs/1000) + '秒以内に返ってきませんでした。少し待ってからもう一度試してください。［通信ログ: ' + history.join(' / ') + '］');
 }
 throw err;
 }
 if(res.ok) break;
-if(res.status >= 500 && mi < modelsToTry.length - 1) continue;
+// 429/503のときのみ、別の無料枠モデルで最大1回だけ再試行する
+if((res.status === 429 || res.status === 503) && !retriedOtherModel){
+const next = FALLBACK_MODELS.find(m=>m !== selectedModel);
+if(next){
+retriedOtherModel = true;
+log('モデル切替: ' + usedModel + ' → ' + next + '（HTTP ' + res.status + 'のため1回だけ再試行）');
+if(onStatus) onStatus('混雑しているため別のモデル（' + next + '）で1回だけ試しています…［' + history.join(' / ') + '］');
+attemptModel = next;
+continue;
+}
+}
 break;
 }
 if(!res || !res.ok){
@@ -24196,12 +24250,16 @@ let jp;
 if(res && res.status === 400) jp = 'リクエストが受け付けられませんでした。キーの形式やモデルの指定を確認してください。';
 else if(res && (res.status === 401 || res.status === 403)) jp = 'APIキーが正しくないか、このキーでは使えません。AI Studioでキーを確認してください。';
 else if(res && res.status === 429) jp = '無料枠の上限に達しました。しばらく待つか、別のモデルを選んでください。';
-else if(res && res.status >= 500) jp = 'Geminiのモデルが混雑しています。別のモデルでも試しましたが読み取れませんでした。少し待ってからもう一度試してください。';
+else if(res && res.status >= 500) jp = 'Geminiのモデルが混雑しています。少し待ってからもう一度試してください。';
 else jp = 'Geminiへの接続でエラーが起きました。';
 log('最終エラー: HTTP ' + (res ? res.status : 'なし'));
 throw new Error(jp + (msg? '（' + msg + '）': '') + '［通信ログ: ' + history.join(' / ') + '］');
 }
 return {body, usedModel, history};
+}finally{
+window.__geminiCancelFn = null;
+if(window.__setCancelVisible) window.__setCancelVisible(false);
+}
 }
 window.__geminiRefineEnabled = function(){
 const k = currentKey();
@@ -24251,6 +24309,7 @@ for(const candidateText of [stripped, (stripped.match(/\{[\s\S]*\}/) || [''])[0]
 if(!candidateText) continue;
 try{ data = JSON.parse(candidateText); break; }catch(e){ parseErr = e; }
 }
+if(window.__genLogFn) window.__genLogFn('応答テキスト: ' + text.length + '文字／JSONパース' + ((data && typeof data === 'object') ? '成功' : '失敗'));
 if(Array.isArray(data)) data = data[0];
 if(!data || typeof data !== 'object'){
 console.warn('[生成] JSON.parse失敗:', parseErr && parseErr.message, '応答の先頭:', head);
