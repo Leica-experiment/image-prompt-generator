@@ -147,14 +147,11 @@
 #geminiBox select{flex:1;min-width:0;padding:10px 12px;font-size:16px;border-radius:10px;border:1px solid var(--border);background:#1e1c19;color:var(--text);font-family:inherit;}
 #geminiBox .gmBtn{appearance:none;border:1px solid var(--border);background:var(--panel2);color:var(--text);border-radius:10px;padding:10px 14px;font-size:14px;cursor:pointer;font-family:inherit;flex:none;}
 #geminiBox .gmBtn:disabled{opacity:.45;cursor:default;}
-#gmRun{width:100%;margin-top:12px;border:none;background:#5f6f5a;color:#f5efe3;border-radius:14px;padding:15px 8px;font-size:16px;font-weight:700;cursor:pointer;font-family:inherit;}
-#gmRun:disabled{opacity:.45;cursor:default;}
 #gmKeyState,#gmStatus{color:var(--muted);font-size:12.5px;margin:8px 2px 0;line-height:1.6;}
 #gmStatus.err{color:#d98a7a;}
 .gmOut{margin-top:14px;}
 .gmOut h3{font-size:14px;margin:0 0 6px;display:flex;justify-content:space-between;align-items:center;gap:8px;}
 .gmOut textarea{width:100%;min-height:90px;resize:vertical;border:1px solid var(--border);border-radius:10px;background:#1e1c19;color:var(--text);padding:12px;font-size:15px;line-height:1.6;font-family:inherit;}
-#gmReflect{width:100%;margin-top:14px;}
 /* 2027-01-01 Tsubaki.2 Pro生成（既存Geminiパネル内統合） */
 .gmSubHead{margin:22px 2px 0;padding-top:16px;border-top:1px solid var(--border);font-size:15px;font-weight:700;}
 #gmTsubakiInstruction{width:100%;margin-top:10px;min-height:64px;resize:vertical;border:1px solid var(--border);border-radius:10px;background:#1e1c19;color:var(--text);padding:12px;font-size:16px;line-height:1.6;font-family:inherit;box-sizing:border-box;}
@@ -200,8 +197,8 @@
   </div>
 
   <details class="fold" id="geminiBox">
-<summary>Geminiで読み取る（自分のAPIキー）</summary>
-<p class="gmNote">添付した画像をGoogleのGeminiに送って読み取る機能です。通常の生成と違い、画像はGoogleに送信されます。無料枠では、送った内容がGoogleの製品改善に使われることがあります。APIキーはこの端末の中にだけ保存され、サイト側には送られません。課金を有効にしていない、無料枠のキーを使ってください（キーはGoogle AI Studioで作れます）。</p>
+<summary>Geminiエンジン（自分のAPIキー）</summary>
+<p class="gmNote">全ての生成ボタン（タグ・文章・【】構図・自分で作成の決定）で、エンジンが作ったプロンプトとネガティブを画像と一緒にGoogleのGeminiへ送り、修正・追加・整形してから表示します。画像はGoogleに送信されます。無料枠では、送った内容がGoogleの製品改善に使われることがあります。APIキーはこの端末の中にだけ保存され、サイト側には送られません。課金を有効にしていない、無料枠のキーを使ってください（キーはGoogle AI Studioで作れます）。キーが未入力のときはエンジンだけの結果を表示します。</p>
 <div class="gmRow">
 <input type="password" id="gmKey" placeholder="Gemini APIキー" autocomplete="off">
 <button class="gmBtn" id="gmKeySave">保存</button>
@@ -216,24 +213,13 @@
 <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite（軽量・無料枠）</option>
 </select>
 </div>
-<label class="gmRow" style="align-items:center;cursor:pointer;text-align:left;line-height:1.5;"><input type="checkbox" id="gmRefine" style="width:20px;height:20px;flex:none;"><span>生成時にGeminiで整形する（エンジン生成→画像と結果をGeminiへ→整形して表示）</span></label>
-<p class="gmNote">キー保存済みなら既定でONです。OFFなら従来通りエンジンだけの結果を表示します。生成後の修正提案やキャラクター選択の変更は、無料枠を圧迫しないよう端末内だけの処理で、Geminiへは再送信しません（その場合、表示はエンジン側の組み立てに戻ります）。「自分で作成」は手で組むフローのため整形の対象外です。</p>
+<p class="gmNote">Gemini整形は全生成で標準です（ON/OFFはありません）。生成後の修正提案やキャラクター選択の変更・言語切替は、無料枠を圧迫しないよう端末内だけの処理で、Geminiへは再送信しません（その場合、表示はエンジン側の組み立てに戻ります）。</p>
 <details class="fold" id="gmSkillBox" style="margin-top:10px;">
 <summary>スキル搭載済み（10件）</summary>
-<p class="gmNote">画像読み取りと整形の両方に、次のスキルの判断ルールを凝縮した指示を毎回添えています。</p>
+<p class="gmNote">生成の整形とTsubaki.2生成の両方に、次のスキルの判断ルールを凝縮した指示を毎回添えています。</p>
 <p class="gmNote">image-prompt-engineer（SKILL）／anime-character-specialist／character-identification／danbooru-tag-intelligence／visual-analysis／prompt-architecture／output-recipes／negative-prompt-policy／tagging-policy／quality-control</p>
 </details>
-<button id="gmRun" disabled>Geminiで読み取る</button>
 <p id="gmStatus"></p>
-<div id="gmResults" hidden>
-<section class="gmOut"><h3>タグ（英語） <button class="gmBtn gmCopy" data-gmcopy="gmTags">コピー</button></h3><textarea id="gmTags" readonly></textarea></section>
-<section class="gmOut"><h3>文章プロンプト（英語） <button class="gmBtn gmCopy" data-gmcopy="gmSentence">コピー</button></h3><textarea id="gmSentence" readonly></textarea></section>
-<section class="gmOut"><h3>構図（日本語） <button class="gmBtn gmCopy" data-gmcopy="gmComp">コピー</button></h3><textarea id="gmComp" readonly></textarea></section>
-<section class="gmOut"><h3>ネガティブ（英語） <button class="gmBtn gmCopy" data-gmcopy="gmNegative">コピー</button></h3><textarea id="gmNegative" readonly></textarea></section>
-<section class="gmOut" id="gmCatBox" hidden><h3>分類済みタグ <button class="gmBtn gmCopy" data-gmcopy="gmCategories">コピー</button></h3><textarea id="gmCategories" readonly></textarea></section>
-<section class="gmOut" id="gmUncertainBox" hidden><h3>不確かな要素 <button class="gmBtn gmCopy" data-gmcopy="gmUncertain">コピー</button></h3><textarea id="gmUncertain" readonly></textarea></section>
-<button class="gmBtn" id="gmReflect">タグとネガティブを上のプロンプト欄へ反映</button>
-</div>
 <div class="gmSubHead">Tsubaki.2 Proで生成（PixAI向け）</div>
 <p class="gmNote">添付画像（最大4枚）と追加指示から、PixAI Tsubaki.2（Proモード・プロンプト自動変換オフ前提）向けの英語プロンプトとネガティブをGeminiで作ります。画像なしで追加指示だけでも生成できます。キーとモデルは上の設定を共用します。</p>
 <textarea id="gmTsubakiInstruction" placeholder="追加指示（任意）：例「制服に変更」「無修正・モザイクなし」「病みかわ・錠剤モチーフ追加」"></textarea>
@@ -345,7 +331,7 @@
   </details>
 
   <ul class="note">
-    <li>画像は外部に送信されず、この端末のブラウザ内だけで処理されます。</li>
+    <li>エンジンの読み取りはこの端末のブラウザ内で処理されます。Gemini整形（全生成で標準）とTsubaki.2生成では、画像がGoogleのGeminiへ送信されます（APIキー未入力のときは送信されません）。</li>
     <li>初回のみ解析モデル（約100MB）をダウンロードします。Wi-Fi環境を推奨します。2回目以降は端末内のキャッシュを使います。</li>
     <li>複数枚添付した場合は、共通する要素を優先して1つのプロンプトにまとめます。</li>
     <li>読み取りは自動判定のため、細部がずれることがあります。出力は編集して使ってください。</li>
@@ -409,7 +395,7 @@ window.addEventListener('paste', e=>{
 });
 
 document.querySelectorAll('.copy').forEach(btn=>{
-  btn.addEventListener('click', async (e)=>{ e.preventDefault(); e.stopPropagation();
+  btn.addEventListener('click', async (e)=>{ if(!btn.dataset.copy) return; e.preventDefault(); e.stopPropagation();
     const ta = $(btn.dataset.copy);
     try{ await navigator.clipboard.writeText(ta.value); btn.textContent='コピーしました'; }
     catch(e){ ta.select(); document.execCommand('copy'); btn.textContent='コピーしました'; }
@@ -23552,7 +23538,9 @@ async function generate(mode){
     renderCandidates();
     renderOutput();
     let refineNote = '';
-    if(window.__geminiRefineEnabled && window.__geminiRefineEnabled()){
+    if(!(window.__geminiRefineEnabled && window.__geminiRefineEnabled())){
+      refineNote = 'Gemini整形はAPIキー未入力のため行っていません。Geminiパネルでキーを入力すると、全生成で標準整形されます。エンジンの結果を表示しています。';
+    } else {
       const enginePrompt = $('promptText').value, engineNegative = $('negativeText').value;
       setStatus('エンジン生成が終わりました。Geminiで整形中…');
       try{
@@ -23808,19 +23796,43 @@ function wzStart(){
   renderOutput();
   wzShow(1);
 }
-function wzEnd(decided){
-  window.__wizardActive=false;
-  wzRestore();
-  $('wizard').hidden=true;
-  $('drop').hidden=false; document.querySelector('.buttons').hidden=false;
-  $('langRow').hidden=false; $('status').hidden=false; $('barWrap').hidden=false;
-  if(decided && lastState){
-    renderCandidates(); renderOutput();
-    $('outPrompt').hidden=false; $('outPrompt').open=true;
-    $('outNegative').hidden=false; $('outNegative').open=true;
-    setStatus('自分で作成したプロンプトです。');
-    requestAnimationFrame(()=>$('outPrompt').scrollIntoView({behavior:'smooth',block:'start'}));
-  }
+async function wzEnd(decided){
+window.__wizardActive=false;
+wzRestore();
+$('wizard').hidden=true;
+$('drop').hidden=false; document.querySelector('.buttons').hidden=false;
+$('langRow').hidden=false; $('status').hidden=false; $('barWrap').hidden=false;
+if(decided && lastState){
+renderCandidates(); renderOutput();
+$('outPrompt').hidden=false; $('outPrompt').open=true;
+$('outNegative').hidden=false; $('outNegative').open=true;
+const rb=$('gmRefinedBy'); if(rb){ rb.hidden=true; rb.textContent=''; }
+const enginePrompt=$('promptText').value, engineNegative=$('negativeText').value;
+if(window.__geminiRefineEnabled && window.__geminiRefineEnabled() && enginePrompt.trim()){
+busy=true;
+$('btnTag').disabled=true; $('btnSentence').disabled=true; $('btnComp').disabled=true; $('btnManual').disabled=true;
+setStatus('自分で作成したプロンプトを、Geminiで整形中…');
+try{
+const refined = await window.__geminiRefine({mode:'manual', lang: tagLang, prompt: enginePrompt, negative: engineNegative});
+$('promptText').value = refined.prompt; $('promptView').textContent = refined.prompt;
+if(refined.negative){ $('negativeText').value = refined.negative; $('negativeView').textContent = refined.negative; }
+const rb2=$('gmRefinedBy');
+if(rb2){ rb2.hidden=false; rb2.textContent='Gemini（' + refined.model + '）で整形済み。赤字・青字の色分けは整形前の組み立てに対する表示のため、整形後は通常表示です。'
++ (refined.uncertain && refined.uncertain.length ? '不確かな要素: ' + refined.uncertain.join('／') : ''); }
+setStatus('自分で作成したプロンプトです。Gemini（' + refined.model + '）で整形しました。');
+}catch(refineErr){
+setStatus('自分で作成したプロンプトです。Gemini整形はできませんでした（' + ((refineErr && refineErr.message) || refineErr) + '）。組み立てた結果を表示しています。');
+}finally{
+busy=false;
+$('btnTag').disabled=false; $('btnSentence').disabled=false; $('btnComp').disabled=false; $('btnManual').disabled=false;
+}
+} else if(enginePrompt.trim()){
+setStatus('自分で作成したプロンプトです。Gemini整形はAPIキー未入力のため行っていません。Geminiパネルでキーを入力すると、全生成で標準整形されます。');
+} else {
+setStatus('自分で作成したプロンプトです。');
+}
+requestAnimationFrame(()=>$('outPrompt').scrollIntoView({behavior:'smooth',block:'start'}));
+}
 }
 $('btnManual').addEventListener('click', wzStart);
 $('wzNext').addEventListener('click', ()=>{ if(wzStep<4) wzShow(wzStep+1); else wzEnd(true); });
@@ -23828,13 +23840,13 @@ $('wzBack').addEventListener('click', ()=>{ if(wzStep===1) wzEnd(false); else wz
 document.querySelectorAll('[data-wzgo]').forEach(b=>b.addEventListener('click', ()=>wzShow(+b.dataset.wzgo)));
 $('candBox').addEventListener('toggle', ()=>{ if(window.__wizardActive && wzStep===1 && !$('candBox').open) $('candBox').open=true; });
 
-// ===== Gemini読み取り（自分のAPIキー入力式、2027-01-01追加） =====
+// ===== Geminiエンジン（自分のAPIキー入力式、全生成ボタン標準整形、2027-01-01） =====
 (function(){
 const KEY_STORE = 'geminiApiKey', MODEL_STORE = 'geminiModel';
 const keyInput = $('gmKey'), keyState = $('gmKeyState'), modelSel = $('gmModel');
-const runBtn = $('gmRun'), status = $('gmStatus'), results = $('gmResults');
+const status = $('gmStatus');
 const tsubakiBtn = $('gmTsubakiRun'), tsubakiStatus = $('gmTsubakiStatus'), tsubakiInstr = $('gmTsubakiInstruction');
-let running = false, tsubakiRunning = false;
+let tsubakiRunning = false;
 try{
 const saved = localStorage.getItem(KEY_STORE);
 if(saved) keyInput.value = saved;
@@ -23856,13 +23868,10 @@ keyState.textContent = hasKey
 ? 'キーはこの端末に保存されています。'
 : 'キーが入力されています。「保存」を押すとこの端末に保存されます。')
 : 'キーは未入力です。';
-runBtn.disabled = running || tsubakiRunning ||!hasKey ||!images.length;
-runBtn.textContent = running? 'Geminiで読み取り中…': 'Geminiで読み取る';
-tsubakiBtn.disabled = running || tsubakiRunning ||!hasKey || (!images.length && !tsubakiInstr.value.trim());
+tsubakiBtn.disabled = tsubakiRunning ||!hasKey || (!images.length && !tsubakiInstr.value.trim());
 tsubakiBtn.textContent = tsubakiRunning? 'Tsubaki.2 Proで生成中…': 'Tsubaki.2 Proで生成（Gemini）';
-if(!running &&!status.dataset.keep){
-status.textContent =!hasKey? 'APIキーを入力すると使えます。'
-:!images.length? '画像を添付すると読み取れます。': '';
+if(!status.dataset.keep){
+status.textContent =!hasKey? 'APIキーを入力すると、全生成でGemini整形が標準になります。': '';
 status.classList.remove('err');
 }
 }
@@ -23886,15 +23895,6 @@ refresh();
 modelSel.addEventListener('change', ()=>{
 try{ localStorage.setItem(MODEL_STORE, modelSel.value);}catch(e){}
 });
-const REFINE_STORE = 'geminiRefineOn';
-const refineToggle = $('gmRefine');
-try{
-const storedRefine = localStorage.getItem(REFINE_STORE);
-refineToggle.checked = storedRefine === null ? true : storedRefine === '1';
-}catch(e){ refineToggle.checked = true; }
-refineToggle.addEventListener('change', ()=>{
-try{ localStorage.setItem(REFINE_STORE, refineToggle.checked ? '1' : '0');}catch(e){}
-});
 document.querySelectorAll('.gmCopy').forEach(btn=>{
 btn.addEventListener('click', async ()=>{
 const ta = $(btn.dataset.gmcopy);
@@ -23903,15 +23903,6 @@ catch(e){ ta.select(); document.execCommand('copy');}
 btn.textContent = 'コピーしました';
 setTimeout(()=>btn.textContent='コピー', 1600);
 });
-});
-$('gmReflect').addEventListener('click', ()=>{
-const tags = $('gmTags').value.trim(), neg = $('gmNegative').value.trim();
-if(tags){ $('promptText').value = tags; $('promptView').textContent = tags;
-$('outPrompt').hidden = false; $('outPrompt').open = true;}
-if(neg){ $('negativeText').value = neg; $('negativeView').textContent = neg;
-$('outNegative').hidden = false; $('outNegative').open = true;}
-setStatus('Geminiのタグとネガティブをプロンプト欄へ反映しました。');
-$('outPrompt').scrollIntoView({behavior:'smooth', block:'start'});
 });
 function imagePart(im){
 const bmp = im.bitmap;
@@ -23925,7 +23916,7 @@ ctx.drawImage(bmp, 0, 0, c.width, c.height);
 return {inline_data:{mime_type:'image/jpeg', data:c.toDataURL('image/jpeg', 0.7).split(',')[1]}};
 }
 // 搭載スキル10件（image-prompt-engineer一式、2027-01-01ユーザー提供）の判断ルールを凝縮した指示。
-// 整形時と単独読み取り時の両方に前置きする。既存仕様（登録391人のみ・出力形式・ガード）と衝突する場合は既存仕様が優先。
+// 生成の整形時とTsubaki.2生成時の両方にシステム指示として添える。既存仕様（登録391人のみ・出力形式・ガード）と衝突する場合は既存仕様が優先。
 const SKILL_INSTRUCTION = [
 '【搭載スキル: image-prompt-engineer（anime-character-specialist / character-identification / danbooru-tag-intelligence / visual-analysis / prompt-architecture / output-recipes / negative-prompt-policy / tagging-policy / quality-control）】',
 'あなたはアニメ・マンガ・ゲーム系キャラクター画像の専門プロンプトエンジニアです。以下のルールで画像を分析し、プロンプトを作成・整形してください。',
@@ -23942,35 +23933,12 @@ const SKILL_INSTRUCTION = [
 '■ネガティブ: 対象に本当に関係する除外だけを書く。候補は、体の崩れ（余分/不足の手足、崩れた手、癒着した指、歪んだ関節）、人数・物の重複、構図（望まない切り取り、頭/足の切れ、違う視点、不要な文字・透かし）、同一性（指定した顔・髪・衣装・固有アクセサリーの変化）、描画（プラスチック肌、過剰な平滑化、過剰なシャープ、人工物、不要なぼかし）、場面（不要な物・色・光・背景要素）。汎用的な埋め草を入れず、ポジティブと偶然反対にならないようにする。ただしエンジンが作ったネガティブの要素は原則として落とさない（既存仕様優先）。',
 '■最終確認（出力前に内部で行い、確認結果自体は出力しない）: 明示された条件が全て残っているか。識別要素が保たれているか。頼まれていない改変・追加がないか。顔・目・髪が汎用表現に潰れていないか。衣装の層とアクセサリーの帰属が正しいか。画風が一貫しているか。作り物のタグ・重複・矛盾がないか。見えていない詳細を書いていないか。出力言語と形式が指定通りか。詳細さと重複のバランスが取れているか。'
 ].join('\n');
-const INSTRUCTION = [
-'添付画像を読み取り、画像生成プロンプト用のJSONだけを返してください。説明文やコードブロックは付けないでください。',
-'複数枚ある場合は、共通する要素を優先して1つのプロンプトに統合してください。',
-'読み取れた要素は、服装・露出・小物・背景・画風なども含め、落とさずに拾ってください。ただし、未成年を示す要素と性的表現を組み合わせた内容は出さないでください。',
-'JSONの項目:',
-'- "tags": Danbooru/PixAI向けの英語タグをカンマ区切りで。人物・髪・目・表情・服装・ポーズ・小物・背景・光・構図・画風まで具体的に、40〜60個程度。',
-'- "sentence": 英語の自然な文章プロンプト。見た目、服装、ポーズ、場面、光、画風を文章で描写する。',
-'- "negative": 英語のネガティブプロンプト。この画像と矛盾する要素や、生成で崩れやすい点をカンマ区切りで。',
-'- "composition": 日本語の構図形式。次の見出しをこの順で使い、各行に内容を書く。【主題】【主体】【人物・表情】【服装・ポーズ】【背景・光】【構図・カメラ】【質感・スタイル】',
-'- "tags_by_category": 分類済み英語タグのオブジェクト。subject（主体・人数・髪・目・顔）、outfit（服装・アクセサリー）、pose_expression（ポーズ・表情）、background_lighting（背景・光）、style_quality（画風・質感）の各配列に、tagsの内容を分類して入れる。',
-'- "uncertain_elements": 画像からは確定できなかった要素の配列（日本語で短く）。確定できないものをプロンプト側に断定して入れず、ここに分けて書く。なければ空配列。'
-].join('\n');
 // 構造化出力スキーマ（2027-01-01追加）。返答JSONの形を固定する。
 // スキーマ起因で400になる場合は callGemini がスキーマなしで1回再試行する。
 const REFINE_SCHEMA = {type:'OBJECT', properties:{
 prompt:{type:'STRING'}, negative:{type:'STRING'},
 uncertain_elements:{type:'ARRAY', items:{type:'STRING'}}
 }, required:['prompt','negative']};
-const READ_SCHEMA = {type:'OBJECT', properties:{
-tags:{type:'STRING'}, sentence:{type:'STRING'}, composition:{type:'STRING'}, negative:{type:'STRING'},
-tags_by_category:{type:'OBJECT', properties:{
-subject:{type:'ARRAY', items:{type:'STRING'}},
-outfit:{type:'ARRAY', items:{type:'STRING'}},
-pose_expression:{type:'ARRAY', items:{type:'STRING'}},
-background_lighting:{type:'ARRAY', items:{type:'STRING'}},
-style_quality:{type:'ARRAY', items:{type:'STRING'}}
-}},
-uncertain_elements:{type:'ARRAY', items:{type:'STRING'}}
-}, required:['tags','sentence','composition','negative']};
 function geminiPayload(instructionText, schema, opts){
 opts = opts || {};
 const payload = {
@@ -24049,10 +24017,10 @@ return {body, usedModel};
 }
 window.__geminiRefineEnabled = function(){
 const k = currentKey();
-return !!k && !keyProblem(k) && refineToggle.checked && images.length > 0;
+return !!k && !keyProblem(k);
 };
 window.__geminiRefine = async function(req){
-const modeLabel = req.mode === 'tag' ? 'タグ形式' : req.mode === 'composition' ? '【】構図形式' : '文章形式';
+const modeLabel = req.mode === 'tag' ? 'タグ形式' : req.mode === 'composition' ? '【】構図形式' : req.mode === 'manual' ? '自分で作成（タグ形式）' : '文章形式';
 const langLabel = req.lang === 'jp' ? '日本語' : '英語';
 const instruction = [
 '添付画像と、画像読み取りエンジンが作成したプロンプト／ネガティブプロンプトを渡します。エンジンの結果を土台に、画像と見比べて精度を上げ、修正・追加・整形した最終版をJSONだけ返してください。説明文やコードブロックは付けないでください。',
@@ -24079,66 +24047,6 @@ if(!prompt) throw new Error('Geminiから整形結果が返ってきませんで
 if(prompt.length < req.prompt.length * 0.35) throw new Error('Geminiの整形結果が短すぎて要素が落ちている可能性があるため、エンジン結果を優先しました');
 return {prompt, negative, model: usedModel, uncertain: cleanStringArray(data && data.uncertain_elements)};
 };
-runBtn.addEventListener('click', async ()=>{
-const key = currentKey();
-if(!key ||!images.length || running) return;
-const prob = keyProblem(key);
-if(prob){ status.dataset.keep='1'; status.textContent=prob; status.classList.add('err'); return;}
-keyInput.value = key;
-running = true; delete status.dataset.keep; refresh();
-status.textContent = 'Geminiに画像を送って読み取っています…';
-status.classList.remove('err');
-try{
-const payload = geminiPayload(INSTRUCTION, READ_SCHEMA);
-const {body, usedModel} = await callGemini(payload, t=>{ status.textContent = t; });
-const cand = body.candidates && body.candidates[0];
-const text = cand && cand.content && cand.content.parts
-? cand.content.parts.map(p=>p.text||'').join(''): '';
-if(!text) throw new Error('Geminiから読み取り結果が返ってきませんでした。画像を変えてもう一度試してください。');
-let data = null;
-try{ data = JSON.parse(text);}catch(e){}
-if(data && (data.tags || data.sentence || data.negative || data.composition)){
-$('gmTags').value = data.tags || '';
-$('gmSentence').value = data.sentence || '';
-$('gmComp').value = data.composition || '';
-$('gmNegative').value = data.negative || '';
-const cats = data.tags_by_category || {};
-const catLines = [
-['主体', cleanStringArray(cats.subject)],
-['服装', cleanStringArray(cats.outfit)],
-['ポーズ・表情', cleanStringArray(cats.pose_expression)],
-['背景・光', cleanStringArray(cats.background_lighting)],
-['画風・質感', cleanStringArray(cats.style_quality)]
-].filter(([,list])=>list.length).map(([label,list])=>label + ': ' + list.join(', '));
-$('gmCategories').value = catLines.join('\n');
-$('gmCatBox').hidden = !catLines.length;
-const uncertain = cleanStringArray(data.uncertain_elements);
-$('gmUncertain').value = uncertain.join('\n');
-$('gmUncertainBox').hidden = !uncertain.length;
-}else{
-$('gmTags').value = text;
-$('gmSentence').value = ''; $('gmComp').value = ''; $('gmNegative').value = '';
-$('gmCategories').value = ''; $('gmCatBox').hidden = true;
-$('gmUncertain').value = ''; $('gmUncertainBox').hidden = true;
-}
-results.hidden = false;
-status.dataset.keep = '1';
-status.textContent = (usedModel !== modelSel.value
-? '混雑していたため ' + usedModel + ' で読み取りました。下に結果が出ています。'
-: '読み取りが終わりました（' + usedModel + '）。下に結果が出ています。');
-results.scrollIntoView({behavior:'smooth', block:'start'});
-}catch(e){
-status.dataset.keep = '1';
-const detail = e ? ((e.name || 'Error') + (e.message ? ': ' + String(e.message).split(key).join('***') : '')) : '';
-status.textContent = (e && e.name === 'TypeError')
-? 'Geminiに接続できませんでした。通信環境を確認してください。（' + detail + '）'
-: (e.message || 'エラーが起きました。');
-status.classList.add('err');
-}finally{
-running = false; refresh();
-}
-});
-
 // ===== Tsubaki.2 Pro生成（2027-01-01追加、既存Geminiパネル内統合） =====
 // ユーザー提供の TSUBAKI2_SYSTEM_PROMPT を採用。スキル指示文と併用し、
 // 衝突する場合は下のTsubaki.2仕様（キャラ特定85%・ネガティブ形式等）を優先する。
@@ -24202,7 +24110,7 @@ const TSUBAKI_SAFETY = [
 tsubakiBtn.addEventListener('click', async ()=>{
 const key = currentKey();
 const instruction = tsubakiInstr.value.trim();
-if(!key || tsubakiRunning || running) return;
+if(!key || tsubakiRunning) return;
 if(!images.length && !instruction){
 tsubakiStatus.textContent = '画像を添付するか、追加指示を入力してください。';
 tsubakiStatus.classList.add('err');
