@@ -23813,10 +23813,13 @@ async function generate(mode){
     const guarded = guardMinor(tags, rating);
     tags = guarded.tags; rating = guarded.rating;
     setStatus('タグを整形しています…');
+    // キャラ判定は衝突フィルタ前のタグで行う（silver_hair/blue_eyes等の
+    // 判定材料が整形で消えると候補80%へ届かないため）。出力タグは従来通り整形後。
+    const matchTags = tags;
     tags = await adjustInWorker(tags);
 
     // どの作品とも決めつけず、画像に最も近いキャラを全体から定める
-    const candidates = [...mergeCandidates(results), ...matchProfiles(tags)]
+    const candidates = [...mergeCandidates(results), ...matchProfiles(matchTags)]
       .sort((a,b)=>b.max-a.max).slice(0,8);
     const top = candidates[0], second = candidates[1];
     const selected = new Set();
