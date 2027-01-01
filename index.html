@@ -24127,15 +24127,23 @@ return Array.isArray(v) ? v.filter(x=>typeof x === 'string' && x.trim()).map(x=>
 }
 
 // モデル系列ごとの思考設定（非対応パラメータを送って初回400になるのを防ぐ）
-// gemini-2.5系: thinkingBudget:0 ／ gemini-3系: thinkingLevel:'minimal' ／ 未知の系列: 送らない
+// gemini-3.8-flash: 実機ログでthinkingConfigが400原因と判明したため送らない
+// gemini-2.5系: thinkingBudget:0 ／ その他のgemini-3系: thinkingLevel:'minimal' ／ 未知の系列: 送らない
 function thinkingConfigFor(model){
+if(model === 'gemini-3.8-flash') return null;
 if(/^gemini-2\.5/.test(model)) return {thinkingBudget:0};
 if(/^gemini-3/.test(model)) return {thinkingLevel:'minimal'};
 return null;
 }
 async function callGemini(payloadObj, onStatus){
 const key = currentKey();
-const FALLBACK_MODELS = ['gemini-3.6-flash','gemini-3.5-flash','gemini-3.5-flash-lite'];
+// 429/503時の1回だけの切替先。3.8と3.6の同時混雑を避けるため軽量系を優先する
+const FALLBACK_MODEL = {
+'gemini-3.8-flash':'gemini-3.5-flash-lite',
+'gemini-3.6-flash':'gemini-3.5-flash-lite',
+'gemini-3.5-flash':'gemini-3.5-flash-lite',
+'gemini-3.5-flash-lite':'gemini-3.5-flash'
+};
 const selectedModel = modelSel.value;
 // 選択モデルを基本1回だけ呼ぶ。429/503のときのみ別モデルで最大1回だけ再試行する
 // （タイムアウト・400・403等では他モデルへ連鎖しない）
@@ -24185,6 +24193,10 @@ const raw = await r.text().catch(()=> '');
 let parsed = {}, parseOk = true;
 try{ parsed = raw ? JSON.parse(raw) : {}; }catch(e){ parseOk = false; }
 log('HTTP ' + r.status + '本文: ' + raw.length + '文字／JSONパース' + (parseOk ? '成功' : '失敗') + '（' + model + '）');
+if(r.status === 400 && parsed.error && parsed.error.message){
+const em = String(parsed.error.message).split(key).join('***').slice(0, 120);
+log('HTTP 400 error.message: ' + em);
+}
 return parsed;
 }
 try{
@@ -24203,10 +24215,12 @@ try{
 res = await send(usedModel, sendObj);
 log('HTTP ' + res.status + '（' + usedModel + '）');
 body = await readBody(res, usedModel);
-// 400の場合は指定を1つずつ外して同一モデル内で再試行する（安全設定→思考設定→出力形式の順）
+// 400の場合は指定を1つずつ外して同一モデル内で再試行する
+// （実機ログでthinkingConfigが400原因と判明したため、思考設定→安全設定→出力形式の順。
+//   safetySettingsを維持したまま通すことを優先する）
 const stripSteps = [
-['safetySettings', '安全設定の指定を外してもう一度試しています…', o=>{ delete o.safetySettings; }],
 ['thinkingConfig', '思考設定の指定を外してもう一度試しています…', o=>{ if(o.generationConfig) delete o.generationConfig.thinkingConfig; }],
+['safetySettings', '安全設定の指定を外してもう一度試しています…', o=>{ delete o.safetySettings; }],
 ['responseSchema', '出力形式の指定を外してもう一度試しています…', o=>{ if(o.generationConfig) delete o.generationConfig.responseSchema; }]
 ];
 for(const [field, note, strip] of stripSteps){
@@ -24237,7 +24251,7 @@ throw err;
 if(res.ok) break;
 // 429/503のときのみ、別の無料枠モデルで最大1回だけ再試行する
 if((res.status === 429 || res.status === 503) && !retriedOtherModel){
-const next = FALLBACK_MODELS.find(m=>m !== selectedModel);
+const next = FALLBACK_MODEL[selectedModel] || 'gemini-3.5-flash-lite';
 if(next){
 retriedOtherModel = true;
 log('モデル切替: ' + usedModel + ' → ' + next + '（HTTP ' + res.status + 'のため1回だけ再試行）');
@@ -24249,7 +24263,7 @@ continue;
 break;
 }
 if(!res || !res.ok){
-const msg = (body.error && body.error.message) || '';
+const msg = ((body.error && body.error.message) || '').split(key).join('***');
 let jp;
 if(res && res.status === 400) jp = 'リクエストが受け付けられませんでした。キーの形式やモデルの指定を確認してください。';
 else if(res && (res.status === 401 || res.status === 403)) jp = 'APIキーが正しくないか、このキーでは使えません。AI Studioでキーを確認してください。';
