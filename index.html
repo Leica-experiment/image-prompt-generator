@@ -24282,6 +24282,12 @@ timeout:{
 'gemini-3.5-flash':'gemini-3.5-flash-lite',
 'gemini-3.5-flash-lite':'gemini-3.5-flash'
 },
+http503:{
+'gemini-3.8-flash':'gemini-3.5-flash-lite',
+'gemini-3.6-flash':'gemini-3.5-flash-lite',
+'gemini-3.5-flash':'gemini-3.5-flash-lite',
+'gemini-3.5-flash-lite':'gemini-3.5-flash'
+},
 http429:{
 'gemini-3.8-flash':'gemini-3.5-flash',
 'gemini-3.6-flash':'gemini-3.5-flash',
@@ -24446,7 +24452,7 @@ throw err;
 if(res.ok) break;
 // 429/503のときのみ、別の無料枠モデルで最大1回だけ再試行する
 if((res.status === 429 || res.status === 503) && !retriedOtherModel){
-const next = fallbackFor(res.status === 429 ? 'http429' : 'timeout');
+const next = fallbackFor(res.status === 429 ? 'http429' : 'http503');
 if(next){
 retriedOtherModel = true;
 // 429でretryDelayが10秒以内の場合は、その秒数だけ待ってから切り替える（待機中もキャンセル可）
