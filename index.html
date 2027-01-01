@@ -221,6 +221,8 @@
 <section class="gmOut"><h3>文章プロンプト（英語） <button class="gmBtn gmCopy" data-gmcopy="gmSentence">コピー</button></h3><textarea id="gmSentence" readonly></textarea></section>
 <section class="gmOut"><h3>構図（日本語） <button class="gmBtn gmCopy" data-gmcopy="gmComp">コピー</button></h3><textarea id="gmComp" readonly></textarea></section>
 <section class="gmOut"><h3>ネガティブ（英語） <button class="gmBtn gmCopy" data-gmcopy="gmNegative">コピー</button></h3><textarea id="gmNegative" readonly></textarea></section>
+<section class="gmOut" id="gmCatBox" hidden><h3>分類済みタグ <button class="gmBtn gmCopy" data-gmcopy="gmCategories">コピー</button></h3><textarea id="gmCategories" readonly></textarea></section>
+<section class="gmOut" id="gmUncertainBox" hidden><h3>不確かな要素 <button class="gmBtn gmCopy" data-gmcopy="gmUncertain">コピー</button></h3><textarea id="gmUncertain" readonly></textarea></section>
 <button class="gmBtn" id="gmReflect">タグとネガティブを上のプロンプト欄へ反映</button>
 </div>
 </details>
@@ -23530,7 +23532,8 @@ async function generate(mode){
         $('promptText').value = refined.prompt; $('promptView').textContent = refined.prompt;
         if(refined.negative){ $('negativeText').value = refined.negative; $('negativeView').textContent = refined.negative; }
         const rb2=$('gmRefinedBy');
-        if(rb2){ rb2.hidden=false; rb2.textContent='Gemini（' + refined.model + '）で整形済み。赤字・青字の色分けは整形前の組み立てに対する表示のため、整形後は通常表示です。'; }
+        if(rb2){ rb2.hidden=false; rb2.textContent='Gemini（' + refined.model + '）で整形済み。赤字・青字の色分けは整形前の組み立てに対する表示のため、整形後は通常表示です。'
+          + (refined.uncertain && refined.uncertain.length ? '不確かな要素: ' + refined.uncertain.join('／') : ''); }
         refineNote = 'Gemini（' + refined.model + '）で整形しました。';
       }catch(refineErr){
         refineNote = 'Gemini整形はできませんでした（' + ((refineErr && refineErr.message) || refineErr) + '）。エンジンの結果を表示しています。';
@@ -23908,7 +23911,6 @@ const SKILL_INSTRUCTION = [
 '■最終確認（出力前に内部で行い、確認結果自体は出力しない）: 明示された条件が全て残っているか。識別要素が保たれているか。頼まれていない改変・追加がないか。顔・目・髪が汎用表現に潰れていないか。衣装の層とアクセサリーの帰属が正しいか。画風が一貫しているか。作り物のタグ・重複・矛盾がないか。見えていない詳細を書いていないか。出力言語と形式が指定通りか。詳細さと重複のバランスが取れているか。'
 ].join('\n');
 const INSTRUCTION = [
-SKILL_INSTRUCTION,
 '添付画像を読み取り、画像生成プロンプト用のJSONだけを返してください。説明文やコードブロックは付けないでください。',
 '複数枚ある場合は、共通する要素を優先して1つのプロンプトに統合してください。',
 '読み取れた要素は、服装・露出・小物・背景・画風なども含め、落とさずに拾ってください。ただし、未成年を示す要素と性的表現を組み合わせた内容は出さないでください。',
@@ -23916,20 +23918,48 @@ SKILL_INSTRUCTION,
 '- "tags": Danbooru/PixAI向けの英語タグをカンマ区切りで。人物・髪・目・表情・服装・ポーズ・小物・背景・光・構図・画風まで具体的に、40〜60個程度。',
 '- "sentence": 英語の自然な文章プロンプト。見た目、服装、ポーズ、場面、光、画風を文章で描写する。',
 '- "negative": 英語のネガティブプロンプト。この画像と矛盾する要素や、生成で崩れやすい点をカンマ区切りで。',
-'- "composition": 日本語の構図形式。次の見出しをこの順で使い、各行に内容を書く。【主題】【主体】【人物・表情】【服装・ポーズ】【背景・光】【構図・カメラ】【質感・スタイル】'
+'- "composition": 日本語の構図形式。次の見出しをこの順で使い、各行に内容を書く。【主題】【主体】【人物・表情】【服装・ポーズ】【背景・光】【構図・カメラ】【質感・スタイル】',
+'- "tags_by_category": 分類済み英語タグのオブジェクト。subject（主体・人数・髪・目・顔）、outfit（服装・アクセサリー）、pose_expression（ポーズ・表情）、background_lighting（背景・光）、style_quality（画風・質感）の各配列に、tagsの内容を分類して入れる。',
+'- "uncertain_elements": 画像からは確定できなかった要素の配列（日本語で短く）。確定できないものをプロンプト側に断定して入れず、ここに分けて書く。なければ空配列。'
 ].join('\n');
+// 構造化出力スキーマ（2027-01-01追加）。返答JSONの形を固定する。
+// スキーマ起因で400になる場合は callGemini がスキーマなしで1回再試行する。
+const REFINE_SCHEMA = {type:'OBJECT', properties:{
+prompt:{type:'STRING'}, negative:{type:'STRING'},
+uncertain_elements:{type:'ARRAY', items:{type:'STRING'}}
+}, required:['prompt','negative']};
+const READ_SCHEMA = {type:'OBJECT', properties:{
+tags:{type:'STRING'}, sentence:{type:'STRING'}, composition:{type:'STRING'}, negative:{type:'STRING'},
+tags_by_category:{type:'OBJECT', properties:{
+subject:{type:'ARRAY', items:{type:'STRING'}},
+outfit:{type:'ARRAY', items:{type:'STRING'}},
+pose_expression:{type:'ARRAY', items:{type:'STRING'}},
+background_lighting:{type:'ARRAY', items:{type:'STRING'}},
+style_quality:{type:'ARRAY', items:{type:'STRING'}}
+}},
+uncertain_elements:{type:'ARRAY', items:{type:'STRING'}}
+}, required:['tags','sentence','composition','negative']};
+function geminiPayload(instructionText, schema){
+return {
+system_instruction:{parts:[{text: SKILL_INSTRUCTION}]},
+contents:[{parts:[{text: instructionText},...images.map(imagePart)]}],
+generationConfig:{temperature:0.3, responseMimeType:'application/json', responseSchema: schema}
+};
+}
+function cleanStringArray(v){
+return Array.isArray(v) ? v.filter(x=>typeof x === 'string' && x.trim()).map(x=>x.trim()) : [];
+}
 
-async function callGemini(payload, onStatus){
+async function callGemini(payloadObj, onStatus){
 const key = currentKey();
 const FALLBACK_MODELS = ['gemini-3.6-flash','gemini-3.5-flash','gemini-3.5-flash-lite'];
 const modelsToTry = [modelSel.value,...FALLBACK_MODELS.filter(m=>m !== modelSel.value)];
 let res = null, body = {}, usedModel = modelSel.value;
-for(let mi = 0; mi < modelsToTry.length; mi++){
-usedModel = modelsToTry[mi];
-if(mi > 0 && onStatus) onStatus('混雑しているため別のモデル（' + usedModel + '）で試しています…');
-const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/' + usedModel + ':generateContent';
+async function send(model, obj){
+const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent';
+const payload = JSON.stringify(obj);
 try{
-res = await fetch(endpoint, {
+return await fetch(endpoint, {
 method:'POST',
 headers:{'Content-Type':'application/json', 'x-goog-api-key': key},
 body: payload
@@ -23937,13 +23967,26 @@ body: payload
 }catch(fetchErr){
 if(!fetchErr || fetchErr.name !== 'TypeError') throw fetchErr;
 if(onStatus) onStatus('接続方法を変えてもう一度試しています…');
-res = await fetch(endpoint + '?key=' + encodeURIComponent(key), {
+return await fetch(endpoint + '?key=' + encodeURIComponent(key), {
 method:'POST',
 headers:{'Content-Type':'application/json'},
 body: payload
 });
 }
+}
+for(let mi = 0; mi < modelsToTry.length; mi++){
+usedModel = modelsToTry[mi];
+if(mi > 0 && onStatus) onStatus('混雑しているため別のモデル（' + usedModel + '）で試しています…');
+res = await send(usedModel, payloadObj);
 body = await res.json().catch(()=>({}));
+if(!res.ok && res.status === 400 && payloadObj.generationConfig && payloadObj.generationConfig.responseSchema){
+// スキーマ指定が受け付けられないモデル/形式の場合は、スキーマなしで1回だけ再試行する
+if(onStatus) onStatus('出力形式の指定を外してもう一度試しています…');
+const noSchema = JSON.parse(JSON.stringify(payloadObj));
+delete noSchema.generationConfig.responseSchema;
+res = await send(usedModel, noSchema);
+body = await res.json().catch(()=>({}));
+}
 if(res.ok) break;
 if(res.status >= 500 && mi < modelsToTry.length - 1) continue;
 break;
@@ -23968,23 +24011,18 @@ window.__geminiRefine = async function(req){
 const modeLabel = req.mode === 'tag' ? 'タグ形式' : req.mode === 'composition' ? '【】構図形式' : '文章形式';
 const langLabel = req.lang === 'jp' ? '日本語' : '英語';
 const instruction = [
-SKILL_INSTRUCTION,
 '添付画像と、画像読み取りエンジンが作成したプロンプト／ネガティブプロンプトを渡します。エンジンの結果を土台に、画像と見比べて精度を上げ、修正・追加・整形した最終版をJSONだけ返してください。説明文やコードブロックは付けないでください。',
 '出力モード: ' + modeLabel + '／プロンプトの言語: ' + langLabel + '。形式と言語は変えないでください。' + (req.mode === 'composition' ? '【】構図の見出し（【主題】【主体】【人物・表情】【服装・ポーズ】【背景・光】【構図・カメラ】【質感・スタイル】）と順序は維持してください。' : ''),
 'エンジンが拾った要素は原則として落とさないでください。特にキャラクター名・キャラクター固有の要素、利用者が追加した要素は必ず残してください。画像と明らかに矛盾する要素だけを修正し、画像に見えるのに不足している要素（人物・髪・目・表情・服装・ポーズ・小物・背景・光・構図・画風など）を追加してください。',
 '複数枚ある場合は共通する要素を優先して1つに統合してください。読み取れた要素は服装・露出・小物・背景・画風なども含め落とさず拾ってください。ただし、未成年を示す要素と性的表現を組み合わせた内容は出さないでください。',
 'ネガティブプロンプトも同じ考え方で整形し、プロンプトと矛盾しないようにしてください。言語と形式は元のネガティブに合わせてください。',
-'JSONの項目: "prompt"（整形後のプロンプト）、"negative"（整形後のネガティブプロンプト）。',
+'JSONの項目: "prompt"（整形後のプロンプト）、"negative"（整形後のネガティブプロンプト）、"uncertain_elements"（画像からは確定できなかった要素の配列、日本語で短く。なければ空配列。確定できないものをプロンプト側に断定して入れない）。',
 '--- エンジン作成プロンプト ---',
 req.prompt,
 '--- エンジン作成ネガティブプロンプト ---',
 req.negative
 ].join('\n');
-const parts = [{text: instruction},...images.map(imagePart)];
-const payload = JSON.stringify({
-contents:[{parts}],
-generationConfig:{responseMimeType:'application/json'}
-});
+const payload = geminiPayload(instruction, REFINE_SCHEMA);
 const {body, usedModel} = await callGemini(payload, t=>setStatus('Geminiで整形中…（' + t + '）'));
 const cand = body.candidates && body.candidates[0];
 const text = cand && cand.content && cand.content.parts
@@ -23995,7 +24033,7 @@ const prompt = data && typeof data.prompt === 'string' ? data.prompt.trim() : ''
 const negative = data && typeof data.negative === 'string' ? data.negative.trim() : '';
 if(!prompt) throw new Error('Geminiから整形結果が返ってきませんでした');
 if(prompt.length < req.prompt.length * 0.35) throw new Error('Geminiの整形結果が短すぎて要素が落ちている可能性があるため、エンジン結果を優先しました');
-return {prompt, negative, model: usedModel};
+return {prompt, negative, model: usedModel, uncertain: cleanStringArray(data && data.uncertain_elements)};
 };
 runBtn.addEventListener('click', async ()=>{
 const key = currentKey();
@@ -24007,11 +24045,7 @@ running = true; delete status.dataset.keep; refresh();
 status.textContent = 'Geminiに画像を送って読み取っています…';
 status.classList.remove('err');
 try{
-const parts = [{text: INSTRUCTION},...images.map(imagePart)];
-const payload = JSON.stringify({
-contents:[{parts}],
-generationConfig:{responseMimeType:'application/json'}
-});
+const payload = geminiPayload(INSTRUCTION, READ_SCHEMA);
 const {body, usedModel} = await callGemini(payload, t=>{ status.textContent = t; });
 const cand = body.candidates && body.candidates[0];
 const text = cand && cand.content && cand.content.parts
@@ -24024,9 +24058,24 @@ $('gmTags').value = data.tags || '';
 $('gmSentence').value = data.sentence || '';
 $('gmComp').value = data.composition || '';
 $('gmNegative').value = data.negative || '';
+const cats = data.tags_by_category || {};
+const catLines = [
+['主体', cleanStringArray(cats.subject)],
+['服装', cleanStringArray(cats.outfit)],
+['ポーズ・表情', cleanStringArray(cats.pose_expression)],
+['背景・光', cleanStringArray(cats.background_lighting)],
+['画風・質感', cleanStringArray(cats.style_quality)]
+].filter(([,list])=>list.length).map(([label,list])=>label + ': ' + list.join(', '));
+$('gmCategories').value = catLines.join('\n');
+$('gmCatBox').hidden = !catLines.length;
+const uncertain = cleanStringArray(data.uncertain_elements);
+$('gmUncertain').value = uncertain.join('\n');
+$('gmUncertainBox').hidden = !uncertain.length;
 }else{
 $('gmTags').value = text;
 $('gmSentence').value = ''; $('gmComp').value = ''; $('gmNegative').value = '';
+$('gmCategories').value = ''; $('gmCatBox').hidden = true;
+$('gmUncertain').value = ''; $('gmUncertainBox').hidden = true;
 }
 results.hidden = false;
 status.dataset.keep = '1';
