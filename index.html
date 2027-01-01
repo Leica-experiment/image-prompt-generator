@@ -23769,7 +23769,12 @@ if(saved) keyInput.value = saved;
 const savedModel = localStorage.getItem(MODEL_STORE);
 if(savedModel && [...modelSel.options].some(o=>o.value===savedModel)) modelSel.value = savedModel;
 }catch(e){}
-function currentKey(){ return keyInput.value.trim();}
+function currentKey(){ return keyInput.value.replace(/\s+/g, '');}
+function keyProblem(k){
+if(!k) return 'キーが入力されていません。';
+if(!/^[A-Za-z0-9._\-~]+$/.test(k)) return 'キーに使えない文字が含まれています。AI Studioでコピーしたキーを、そのまま貼り直してください。';
+return '';
+}
 function refresh(){
 const hasKey =!!currentKey();
 let saved = false;
@@ -23790,7 +23795,9 @@ status.classList.remove('err');
 keyInput.addEventListener('input', ()=>{ delete status.dataset.keep; refresh();});
 $('gmKeySave').addEventListener('click', ()=>{
 const k = currentKey();
-if(!k){ status.dataset.keep='1'; status.textContent='キーが入力されていません。'; status.classList.add('err'); return;}
+const prob = keyProblem(k);
+if(prob){ status.dataset.keep='1'; status.textContent=prob; status.classList.add('err'); return;}
+keyInput.value = k;
 try{ localStorage.setItem(KEY_STORE, k);}catch(e){}
 delete status.dataset.keep; refresh();
 status.dataset.keep='1'; status.textContent='キーをこの端末に保存しました。'; status.classList.remove('err');
@@ -23825,13 +23832,13 @@ $('outPrompt').scrollIntoView({behavior:'smooth', block:'start'});
 function imagePart(im){
 const bmp = im.bitmap;
 const w0 = bmp.width || bmp.naturalWidth, h0 = bmp.height || bmp.naturalHeight;
-const scale = Math.min(1, 1024 / Math.max(w0, h0));
+const scale = Math.min(1, 768 / Math.max(w0, h0));
 const c = document.createElement('canvas');
 c.width = Math.max(1, Math.round(w0*scale)); c.height = Math.max(1, Math.round(h0*scale));
 const ctx = c.getContext('2d');
 ctx.fillStyle = '#ffffff'; ctx.fillRect(0,0,c.width,c.height);
 ctx.drawImage(bmp, 0, 0, c.width, c.height);
-return {inline_data:{mime_type:'image/jpeg', data:c.toDataURL('image/jpeg', 0.85).split(',')[1]}};
+return {inline_data:{mime_type:'image/jpeg', data:c.toDataURL('image/jpeg', 0.7).split(',')[1]}};
 }
 const INSTRUCTION = [
 '添付画像を読み取り、画像生成プロンプト用のJSONだけを返してください。説明文やコードブロックは付けないでください。',
@@ -23846,19 +23853,36 @@ const INSTRUCTION = [
 runBtn.addEventListener('click', async ()=>{
 const key = currentKey();
 if(!key ||!images.length || running) return;
+const prob = keyProblem(key);
+if(prob){ status.dataset.keep='1'; status.textContent=prob; status.classList.add('err'); return;}
+keyInput.value = key;
 running = true; delete status.dataset.keep; refresh();
 status.textContent = 'Geminiに画像を送って読み取っています…';
 status.classList.remove('err');
 try{
 const parts = [{text: INSTRUCTION},...images.map(imagePart)];
-const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + modelSel.value + ':generateContent', {
-method:'POST',
-headers:{'Content-Type':'application/json', 'x-goog-api-key': key},
-body: JSON.stringify({
+const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/' + modelSel.value + ':generateContent';
+const payload = JSON.stringify({
 contents:[{parts}],
 generationConfig:{responseMimeType:'application/json'}
-})
 });
+let res;
+try{
+res = await fetch(endpoint, {
+method:'POST',
+headers:{'Content-Type':'application/json', 'x-goog-api-key': key},
+body: payload
+});
+}catch(fetchErr){
+if(!fetchErr || fetchErr.name !== 'TypeError') throw fetchErr;
+// ヘッダー方式で通信自体が失敗したら、クエリパラメータ方式で1回だけ再試行する
+status.textContent = '接続方法を変えてもう一度試しています…';
+res = await fetch(endpoint + '?key=' + encodeURIComponent(key), {
+method:'POST',
+headers:{'Content-Type':'application/json'},
+body: payload
+});
+}
 const body = await res.json().catch(()=>({}));
 if(!res.ok){
 const msg = (body.error && body.error.message) || '';
@@ -23891,8 +23915,9 @@ status.textContent = '読み取りが終わりました。下に結果が出て�
 results.scrollIntoView({behavior:'smooth', block:'start'});
 }catch(e){
 status.dataset.keep = '1';
+const detail = e ? ((e.name || 'Error') + (e.message ? ': ' + String(e.message).split(key).join('***') : '')) : '';
 status.textContent = (e && e.name === 'TypeError')
-? 'Geminiに接続できませんでした。通信環境を確認してください。'
+? 'Geminiに接続できませんでした。通信環境を確認してください。（' + detail + '）'
 : (e.message || 'エラーが起きました。');
 status.classList.add('err');
 }finally{
