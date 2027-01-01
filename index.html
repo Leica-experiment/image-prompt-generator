@@ -207,6 +207,8 @@
 <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite（軽量・無料枠）</option>
 </select>
 </div>
+<label class="gmRow" style="align-items:center;cursor:pointer;text-align:left;line-height:1.5;"><input type="checkbox" id="gmRefine" style="width:20px;height:20px;flex:none;"><span>生成時にGeminiで整形する（エンジン生成→画像と結果をGeminiへ→整形して表示）</span></label>
+<p class="gmNote">キー保存済みなら既定でONです。OFFなら従来通りエンジンだけの結果を表示します。生成後の修正提案やキャラクター選択の変更は、無料枠を圧迫しないよう端末内だけの処理で、Geminiへは再送信しません（その場合、表示はエンジン側の組み立てに戻ります）。「自分で作成」は手で組むフローのため整形の対象外です。</p>
 <button id="gmRun" disabled>Geminiで読み取る</button>
 <p id="gmStatus"></p>
 <div id="gmResults" hidden>
@@ -252,7 +254,7 @@
 
   <details class="fold" id="outPrompt" hidden open>
     <summary><span id="promptTitle">プロンプト</span> <button class="copy" data-copy="promptText">コピー</button></summary>
-    <div class="hlView" id="promptView"></div><p class="hlNote" id="removedView"></p><p class="hlNote">赤字＝キャラクター選択で追加された部分／青字＝修正の提案で変更された部分</p><textarea id="promptText" readonly style="display:none"></textarea>
+    <div class="hlView" id="promptView"></div><p class="hlNote" id="gmRefinedBy" hidden></p><p class="hlNote" id="removedView"></p><p class="hlNote">赤字＝キャラクター選択で追加された部分／青字＝修正の提案で変更された部分</p><textarea id="promptText" readonly style="display:none"></textarea>
   </details>
   <details class="fold" id="outNegative" hidden open>
     <summary>ネガティブプロンプト <button class="copy" data-copy="negativeText">コピー</button></summary>
@@ -23451,7 +23453,8 @@ async function generate(mode){
   busy = true;
   $('btnTag').disabled = true; $('btnSentence').disabled = true; $('btnComp').disabled = true;
   $('outPrompt').hidden = true; $('outJp').hidden = true; $('outNegative').hidden = true; $('editBox').hidden = true; $('plansBox').hidden = true;
-  setStatus(mode === 'tag' ? 'タグ形式で生成しています…' : '文章形式で生成しています…');
+  setStatus('エンジンで' + (mode === 'tag' ? 'タグ形式' : mode === 'composition' ? '【】構図' : '文章形式') + 'を生成しています…');
+  const rb=$('gmRefinedBy'); if(rb){ rb.hidden=true; rb.textContent=''; }
   try{
     const threshold = 0.08; // タグ出力は常に最大
     const results = [];
@@ -23496,6 +23499,21 @@ async function generate(mode){
     if(preselectedChar) selectCharacter(preselectedChar);
     renderCandidates();
     renderOutput();
+    let refineNote = '';
+    if(window.__geminiRefineEnabled && window.__geminiRefineEnabled()){
+      const enginePrompt = $('promptText').value, engineNegative = $('negativeText').value;
+      setStatus('エンジン生成が終わりました。Geminiで整形中…');
+      try{
+        const refined = await window.__geminiRefine({mode, lang: tagLang, prompt: enginePrompt, negative: engineNegative});
+        $('promptText').value = refined.prompt; $('promptView').textContent = refined.prompt;
+        if(refined.negative){ $('negativeText').value = refined.negative; $('negativeView').textContent = refined.negative; }
+        const rb2=$('gmRefinedBy');
+        if(rb2){ rb2.hidden=false; rb2.textContent='Gemini（' + refined.model + '）で整形済み。赤字・青字の色分けは整形前の組み立てに対する表示のため、整形後は通常表示です。'; }
+        refineNote = 'Gemini（' + refined.model + '）で整形しました。';
+      }catch(refineErr){
+        refineNote = 'Gemini整形はできませんでした（' + ((refineErr && refineErr.message) || refineErr) + '）。エンジンの結果を表示しています。';
+      }
+    }
 
     const body = $('detailBody'); body.innerHTML = '';
     results.forEach((r,i)=>{
@@ -23532,7 +23550,7 @@ async function generate(mode){
       body.append(div);
     });
     $('detailBox').hidden = false;
-    setStatus((mode === 'tag' ? 'タグ形式で生成しました。' : '文章形式で生成しました。') + (guarded.guarded ? '（未成年を示す要素と性的要素が重なったため、性的タグは除外しています）' : ''));
+    setStatus((mode === 'tag' ? 'タグ形式で生成しました。' : mode === 'composition' ? '【】構図を出力しました。' : '文章形式で生成しました。') + refineNote + (guarded.guarded ? '（未成年を示す要素と性的要素が重なったため、性的タグは除外しています）' : ''));
     $('outPrompt').scrollIntoView({behavior:'smooth', block:'start'});
   }catch(e){
     console.error(e);
@@ -23811,6 +23829,15 @@ refresh();
 modelSel.addEventListener('change', ()=>{
 try{ localStorage.setItem(MODEL_STORE, modelSel.value);}catch(e){}
 });
+const REFINE_STORE = 'geminiRefineOn';
+const refineToggle = $('gmRefine');
+try{
+const storedRefine = localStorage.getItem(REFINE_STORE);
+refineToggle.checked = storedRefine === null ? true : storedRefine === '1';
+}catch(e){ refineToggle.checked = true; }
+refineToggle.addEventListener('change', ()=>{
+try{ localStorage.setItem(REFINE_STORE, refineToggle.checked ? '1' : '0');}catch(e){}
+});
 document.querySelectorAll('.gmCopy').forEach(btn=>{
 btn.addEventListener('click', async ()=>{
 const ta = $(btn.dataset.gmcopy);
@@ -23850,28 +23877,15 @@ const INSTRUCTION = [
 '- "negative": 英語のネガティブプロンプト。この画像と矛盾する要素や、生成で崩れやすい点をカンマ区切りで。',
 '- "composition": 日本語の構図形式。次の見出しをこの順で使い、各行に内容を書く。【主題】【主体】【人物・表情】【服装・ポーズ】【背景・光】【構図・カメラ】【質感・スタイル】'
 ].join('\n');
-runBtn.addEventListener('click', async ()=>{
+
+async function callGemini(payload, onStatus){
 const key = currentKey();
-if(!key ||!images.length || running) return;
-const prob = keyProblem(key);
-if(prob){ status.dataset.keep='1'; status.textContent=prob; status.classList.add('err'); return;}
-keyInput.value = key;
-running = true; delete status.dataset.keep; refresh();
-status.textContent = 'Geminiに画像を送って読み取っています…';
-status.classList.remove('err');
-try{
-const parts = [{text: INSTRUCTION},...images.map(imagePart)];
-const payload = JSON.stringify({
-contents:[{parts}],
-generationConfig:{responseMimeType:'application/json'}
-});
-// 選択モデルが混雑（5xx）なら、無料枠の別モデルへ順に切り替えて再試行する
 const FALLBACK_MODELS = ['gemini-3.6-flash','gemini-3.5-flash','gemini-3.5-flash-lite'];
 const modelsToTry = [modelSel.value,...FALLBACK_MODELS.filter(m=>m !== modelSel.value)];
 let res = null, body = {}, usedModel = modelSel.value;
 for(let mi = 0; mi < modelsToTry.length; mi++){
 usedModel = modelsToTry[mi];
-if(mi > 0) status.textContent = '混雑しているため別のモデル（' + usedModel + '）で試しています…';
+if(mi > 0 && onStatus) onStatus('混雑しているため別のモデル（' + usedModel + '）で試しています…');
 const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/' + usedModel + ':generateContent';
 try{
 res = await fetch(endpoint, {
@@ -23881,8 +23895,7 @@ body: payload
 });
 }catch(fetchErr){
 if(!fetchErr || fetchErr.name !== 'TypeError') throw fetchErr;
-// ヘッダー方式で通信自体が失敗したら、クエリパラメータ方式で1回だけ再試行する
-status.textContent = '接続方法を変えてもう一度試しています…';
+if(onStatus) onStatus('接続方法を変えてもう一度試しています…');
 res = await fetch(endpoint + '?key=' + encodeURIComponent(key), {
 method:'POST',
 headers:{'Content-Type':'application/json'},
@@ -23904,6 +23917,60 @@ else if(res.status >= 500) jp = 'Geminiのモデルが混雑しています。�
 else jp = 'Geminiへの接続でエラーが起きました。';
 throw new Error(jp + (msg? '（' + msg + '）': ''));
 }
+return {body, usedModel};
+}
+window.__geminiRefineEnabled = function(){
+const k = currentKey();
+return !!k && !keyProblem(k) && refineToggle.checked && images.length > 0;
+};
+window.__geminiRefine = async function(req){
+const modeLabel = req.mode === 'tag' ? 'タグ形式' : req.mode === 'composition' ? '【】構図形式' : '文章形式';
+const langLabel = req.lang === 'jp' ? '日本語' : '英語';
+const instruction = [
+'添付画像と、画像読み取りエンジンが作成したプロンプト／ネガティブプロンプトを渡します。エンジンの結果を土台に、画像と見比べて精度を上げ、修正・追加・整形した最終版をJSONだけ返してください。説明文やコードブロックは付けないでください。',
+'出力モード: ' + modeLabel + '／プロンプトの言語: ' + langLabel + '。形式と言語は変えないでください。' + (req.mode === 'composition' ? '【】構図の見出し（【主題】【主体】【人物・表情】【服装・ポーズ】【背景・光】【構図・カメラ】【質感・スタイル】）と順序は維持してください。' : ''),
+'エンジンが拾った要素は原則として落とさないでください。特にキャラクター名・キャラクター固有の要素、利用者が追加した要素は必ず残してください。画像と明らかに矛盾する要素だけを修正し、画像に見えるのに不足している要素（人物・髪・目・表情・服装・ポーズ・小物・背景・光・構図・画風など）を追加してください。',
+'複数枚ある場合は共通する要素を優先して1つに統合してください。読み取れた要素は服装・露出・小物・背景・画風なども含め落とさず拾ってください。ただし、未成年を示す要素と性的表現を組み合わせた内容は出さないでください。',
+'ネガティブプロンプトも同じ考え方で整形し、プロンプトと矛盾しないようにしてください。言語と形式は元のネガティブに合わせてください。',
+'JSONの項目: "prompt"（整形後のプロンプト）、"negative"（整形後のネガティブプロンプト）。',
+'--- エンジン作成プロンプト ---',
+req.prompt,
+'--- エンジン作成ネガティブプロンプト ---',
+req.negative
+].join('\n');
+const parts = [{text: instruction},...images.map(imagePart)];
+const payload = JSON.stringify({
+contents:[{parts}],
+generationConfig:{responseMimeType:'application/json'}
+});
+const {body, usedModel} = await callGemini(payload, t=>setStatus('Geminiで整形中…（' + t + '）'));
+const cand = body.candidates && body.candidates[0];
+const text = cand && cand.content && cand.content.parts
+? cand.content.parts.map(x=>x.text||'').join(''): '';
+let data = null;
+try{ data = JSON.parse(text);}catch(e){}
+const prompt = data && typeof data.prompt === 'string' ? data.prompt.trim() : '';
+const negative = data && typeof data.negative === 'string' ? data.negative.trim() : '';
+if(!prompt) throw new Error('Geminiから整形結果が返ってきませんでした');
+if(prompt.length < req.prompt.length * 0.35) throw new Error('Geminiの整形結果が短すぎて要素が落ちている可能性があるため、エンジン結果を優先しました');
+return {prompt, negative, model: usedModel};
+};
+runBtn.addEventListener('click', async ()=>{
+const key = currentKey();
+if(!key ||!images.length || running) return;
+const prob = keyProblem(key);
+if(prob){ status.dataset.keep='1'; status.textContent=prob; status.classList.add('err'); return;}
+keyInput.value = key;
+running = true; delete status.dataset.keep; refresh();
+status.textContent = 'Geminiに画像を送って読み取っています…';
+status.classList.remove('err');
+try{
+const parts = [{text: INSTRUCTION},...images.map(imagePart)];
+const payload = JSON.stringify({
+contents:[{parts}],
+generationConfig:{responseMimeType:'application/json'}
+});
+const {body, usedModel} = await callGemini(payload, t=>{ status.textContent = t; });
 const cand = body.candidates && body.candidates[0];
 const text = cand && cand.content && cand.content.parts
 ? cand.content.parts.map(p=>p.text||'').join(''): '';
