@@ -24257,16 +24257,27 @@ if(/^gemini-2\.5/.test(model)) return {thinkingBudget:0};
 if(/^gemini-3/.test(model)) return {thinkingLevel:'minimal'};
 return null;
 }
-async function callGemini(payloadObj, onStatus){
+async function callGemini(payloadObj, onStatus, meta){
+meta = meta || {};
 const key = currentKey();
-// 429/503・タイムアウト時の1回だけの切替先。キャラ識別の精度低下を避けるため通常Flash系を優先し、
-// flash-liteへは落とさない（選択モデル自体がliteのときは通常Flashへ上げる）
+// 429/503・タイムアウト時の1回だけの切替先。gemini-3.5-flashへの依存を分散するため
+// エラー種別で分ける: タイムアウト/503（混雑・無応答）は軽量系で速く通すことを優先し、
+// 429（無料枠上限）は通常Flash系へ切り替えてキャラ識別の精度低下を抑える。
 const FALLBACK_MODEL = {
+timeout:{
+'gemini-3.8-flash':'gemini-3.5-flash-lite',
+'gemini-3.6-flash':'gemini-3.5-flash-lite',
+'gemini-3.5-flash':'gemini-3.5-flash-lite',
+'gemini-3.5-flash-lite':'gemini-3.5-flash'
+},
+http429:{
 'gemini-3.8-flash':'gemini-3.5-flash',
 'gemini-3.6-flash':'gemini-3.5-flash',
 'gemini-3.5-flash':'gemini-3.6-flash',
-'gemini-3.5-flash-lite':'gemini-3.5-flash'
+'gemini-3.5-flash-lite':'gemini-3.6-flash'
+}
 };
+const fallbackFor = kind => (FALLBACK_MODEL[kind] && FALLBACK_MODEL[kind][selectedModel]) || 'gemini-3.5-flash-lite';
 const selectedModel = modelSel.value;
 // 選択モデルを基本1回だけ呼ぶ。429/503・タイムアウトのときのみ別モデルで最大1回だけ再試行する
 // （1モデルあたり30秒で打ち切り、切替先も30秒。400・403等では他モデルへ連鎖しない。
@@ -24363,7 +24374,7 @@ let attemptModel = selectedModel;
 let retriedOtherModel = false;
 for(;;){
 usedModel = attemptModel;
-log('Geminiへ送信: モデル ' + usedModel);
+log('Geminiへ送信: モデル ' + usedModel + '／' + (meta.first ? 'first（先出し）' : 'refine（整形）') + '／添付画像' + (typeof meta.imageCount === 'number' ? meta.imageCount : images.length) + '枚／タイムアウト' + Math.round(timeoutMs/1000) + '秒');
 // モデル系列に合った思考設定だけを付ける（元payloadは書き換えない）
 let sendObj = JSON.parse(JSON.stringify(payloadObj));
 const tc = thinkingConfigFor(usedModel);
@@ -24404,7 +24415,7 @@ throw new Error('Gemini整形を中止しました。［通信ログ: ' + histor
 if(err && err.name === 'GeminiTimeout'){
 log('タイムアウト（' + usedModel + '、' + Math.round(timeoutMs/1000) + '秒）');
 if(!retriedOtherModel){
-const next = FALLBACK_MODEL[selectedModel] || 'gemini-3.5-flash';
+const next = fallbackFor('timeout');
 retriedOtherModel = true;
 log('モデル切替: ' + usedModel + ' → ' + next + '（タイムアウトのため1回だけ再試行）');
 if(onStatus) onStatus('応答が遅いため別のモデル（' + next + '）で1回だけ試しています…［' + history.join(' / ') + '］');
@@ -24419,7 +24430,7 @@ throw err;
 if(res.ok) break;
 // 429/503のときのみ、別の無料枠モデルで最大1回だけ再試行する
 if((res.status === 429 || res.status === 503) && !retriedOtherModel){
-const next = FALLBACK_MODEL[selectedModel] || 'gemini-3.5-flash';
+const next = fallbackFor(res.status === 429 ? 'http429' : 'timeout');
 if(next){
 retriedOtherModel = true;
 // 429でretryDelayが10秒以内の場合は、その秒数だけ待ってから切り替える（待機中もキャンセル可）
@@ -24510,7 +24521,7 @@ req.prompt,
 req.negative
 ].join('\n');
 const payload = geminiPayload(instruction, REFINE_SCHEMA);
-const {body, usedModel, history} = await callGemini(payload, t=>setStatus((req.first ? 'Gemini先出しで生成中…（' : 'Geminiで整形中…（') + t + '）'));
+const {body, usedModel, history} = await callGemini(payload, t=>setStatus((req.first ? 'Gemini先出しで生成中…（' : 'Geminiで整形中…（') + t + '）'), {first: !!req.first, imageCount: images.length});
 const cand = body.candidates && body.candidates[0];
 const finishReason = (cand && cand.finishReason) || 'なし';
 const blockReason = (body.promptFeedback && body.promptFeedback.blockReason) || '';
@@ -24523,13 +24534,45 @@ const text = cand.content && cand.content.parts
 if(!text.trim()) throw new Error('Geminiから空の応答が返ってきました（finishReason: ' + finishReason + '）［通信ログ: ' + history.join(' / ') + '］');
 const head = text.trim().slice(0, 120).split(currentKey()).join('***');
 let data = null, parseErr = null;
-// Markdownコードブロックや前後の説明文、別キー名でも落ちないよう防御的にパースする
-const stripped = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
-for(const candidateText of [stripped, (stripped.match(/\{[\s\S]*\}/) || [''])[0]]){
-if(!candidateText) continue;
-try{ data = JSON.parse(candidateText); break; }catch(e){ parseErr = e; }
+// Markdownコードブロックや前後の説明文、別キー名でも落ちないよう防御的にパースする。
+// 広域マッチ（{...}を最後の}まで取る）は複数JSON断片や説明文中の}で壊れるため使わず、
+// コードブロック優先→最初の{から括弧の対応を数えて対応する}までを抽出する。
+function extractJson(src){
+const cb = src.match(/```(?:json)?\s*([\s\S]*?)```/i);
+const bodyText = cb ? cb[1] : src;
+const method = cb ? 'コードブロック' : '括弧対応';
+const start = bodyText.indexOf('{');
+if(start < 0) return {text:'', method, reason:'{が見つかりません'};
+let depth = 0, inStr = false, esc = false;
+for(let i = start; i < bodyText.length; i++){
+const ch = bodyText[i];
+if(inStr){
+if(esc) esc = false;
+else if(ch === '\\') esc = true;
+else if(ch === '"') inStr = false;
+continue;
 }
-if(window.__genLogFn) window.__genLogFn('応答テキスト: ' + text.length + '文字／JSONパース' + ((data && typeof data === 'object') ? '成功' : '失敗'));
+if(ch === '"') inStr = true;
+else if(ch === '{') depth++;
+else if(ch === '}'){
+depth--;
+if(depth === 0) return {text: bodyText.slice(start, i + 1), method, reason:''};
+}
+}
+return {text:'', method, reason:'対応する}が見つかりません（途中で切れている可能性）'};
+}
+const stripped = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+const extracted = extractJson(text);
+const parseAttempts = [];
+for(const [candidateText, method] of [[stripped, '全体'], [extracted.text, extracted.method]]){
+if(!candidateText) continue;
+try{ data = JSON.parse(candidateText); parseAttempts.push(method + ':' + candidateText.length + '文字で成功'); break; }
+catch(e){ parseErr = e; parseAttempts.push(method + ':' + candidateText.length + '文字で失敗（' + e.message + '）'); }
+}
+if(!extracted.text && extracted.reason) parseAttempts.push('抽出失敗（' + extracted.method + '）: ' + extracted.reason);
+const parseLog = '応答テキスト: ' + text.length + '文字／JSONパース' + ((data && typeof data === 'object') ? '成功' : '失敗') + '［抽出: ' + parseAttempts.join(' → ') + '］';
+history.push(parseLog);
+if(window.__genLogFn) window.__genLogFn(parseLog);
 if(Array.isArray(data)) data = data[0];
 if(!data || typeof data !== 'object'){
 console.warn('[生成] JSON.parse失敗:', parseErr && parseErr.message, '応答の先頭:', head);
