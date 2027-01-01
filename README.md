@@ -43,4 +43,5 @@ APIキーはコード内に含まれていません。使う人が自分のGemin
 
 - README: https://raw.githubusercontent.com/Leica-experiment/image-prompt-generator/main/README.md
 - gemini-tsubaki2.js: https://raw.githubusercontent.com/Leica-experiment/image-prompt-generator/main/gemini-tsubaki2.js
+- gemini-tsubaki2.txt（.jsが取得できないAI向けの同一内容テキスト版）: https://raw.githubusercontent.com/Leica-experiment/image-prompt-generator/main/gemini-tsubaki2.txt
 - index.html: https://raw.githubusercontent.com/Leica-experiment/image-prompt-generator/main/index.html
