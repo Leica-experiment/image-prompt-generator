@@ -218,7 +218,7 @@
 <p class="gmNote">Gemini整形は全生成で標準です（ON/OFFはありません）。生成後の修正提案やキャラクター選択の変更・言語切替は、無料枠を圧迫しないよう端末内だけの処理で、Geminiへは再送信しません（その場合、表示はエンジン側の組み立てに戻ります）。</p>
 <details class="fold" id="gmSkillBox" style="margin-top:10px;">
 <summary>スキル搭載済み（10件）</summary>
-<p class="gmNote">生成の整形とTsubaki.2生成の両方に、次のスキルの判断ルールを凝縮した指示を毎回添えています。</p>
+<p class="gmNote">生成の整形には、次のスキルの判断ルールを凝縮した指示を毎回添えています。Tsubaki.2生成では、専用のシステム指示全文を使います。</p>
 <p class="gmNote">image-prompt-engineer（SKILL）／anime-character-specialist／character-identification／danbooru-tag-intelligence／visual-analysis／prompt-architecture／output-recipes／negative-prompt-policy／tagging-policy／quality-control</p>
 </details>
 <p id="gmStatus"></p>
@@ -24009,19 +24009,19 @@ btn.textContent = 'コピーしました';
 setTimeout(()=>btn.textContent='コピー', 1600);
 });
 });
-function imagePart(im){
+function imagePart(im, maxSize, quality){
 const bmp = im.bitmap;
 const w0 = bmp.width || bmp.naturalWidth, h0 = bmp.height || bmp.naturalHeight;
-const scale = Math.min(1, 768 / Math.max(w0, h0));
+const scale = Math.min(1, (maxSize || 768) / Math.max(w0, h0));
 const c = document.createElement('canvas');
 c.width = Math.max(1, Math.round(w0*scale)); c.height = Math.max(1, Math.round(h0*scale));
 const ctx = c.getContext('2d');
 ctx.fillStyle = '#ffffff'; ctx.fillRect(0,0,c.width,c.height);
 ctx.drawImage(bmp, 0, 0, c.width, c.height);
-return {inline_data:{mime_type:'image/jpeg', data:c.toDataURL('image/jpeg', 0.7).split(',')[1]}};
+return {inline_data:{mime_type:'image/jpeg', data:c.toDataURL('image/jpeg', quality != null ? quality : 0.7).split(',')[1]}};
 }
 // 搭載スキル10件（image-prompt-engineer一式、2027-01-01ユーザー提供）の判断ルールを凝縮した指示。
-// 生成の整形時とTsubaki.2生成時の両方にシステム指示として添える。既存仕様（登録391人のみ・出力形式・ガード）と衝突する場合は既存仕様が優先。
+// 生成の整形時にシステム指示として添える（Tsubaki.2生成時は専用システム指示全文を使うため添えない）。既存仕様（登録391人のみ・出力形式・ガード）と衝突する場合は既存仕様が優先。
 const SKILL_INSTRUCTION = [
 '【搭載スキル: image-prompt-engineer（anime-character-specialist / character-identification / danbooru-tag-intelligence / visual-analysis / prompt-architecture / output-recipes / negative-prompt-policy / tagging-policy / quality-control）】',
 'あなたはアニメ・マンガ・ゲーム系キャラクター画像の専門プロンプトエンジニアです。以下のルールで画像を分析し、プロンプトを作成・整形してください。',
@@ -24048,7 +24048,7 @@ function geminiPayload(instructionText, schema, opts){
 opts = opts || {};
 const payload = {
 system_instruction:{parts:[{text: opts.system || SKILL_INSTRUCTION}]},
-contents:[{parts:[{text: instructionText},...images.map(imagePart)]}],
+contents:[{parts:[{text: instructionText},...images.map(im=>imagePart(im, opts.imageMax, opts.imageQuality))]}],
 generationConfig:{temperature:(opts.temperature != null ? opts.temperature : 0.3), responseMimeType:'application/json', responseSchema: schema}
 };
 if(opts.safety) payload.safetySettings = opts.safety;
@@ -24153,10 +24153,9 @@ if(prompt.length < req.prompt.length * 0.35) throw new Error('Geminiの整形結
 return {prompt, negative, model: usedModel, uncertain: cleanStringArray(data && data.uncertain_elements)};
 };
 // ===== Tsubaki.2 Pro生成（2027-01-01追加、既存Geminiパネル内統合） =====
-// ユーザー提供の TSUBAKI2_SYSTEM_PROMPT を採用。スキル指示文と併用し、
-// 衝突する場合は下のTsubaki.2仕様（キャラ特定85%・ネガティブ形式等）を優先する。
+// ユーザー提示のシステムプロンプト全文を改変せず systemInstruction として使う
+// （スキル指示文は前置きしない）。安全ガード1行だけ全文の後ろに別行で維持する。
 const TSUBAKI2_SYSTEM_PROMPT = [
-'【Tsubaki.2 Pro仕様（最優先）】以下のTsubaki.2仕様は、上のスキル指示と衝突する場合に優先されます。',
 'You are an expert prompt engineer specialized in PixAI\'s Tsubaki.2 (DiT.2) model, operating strictly under PixAI Pro Mode defaults.',
 'Analyze up to 4 reference images and/or optional user text instructions, and output a unified, copy-ready English positive prompt and minimal Pro Mode negative prompt.',
 '',
@@ -24183,7 +24182,6 @@ const TSUBAKI2_SYSTEM_PROMPT = [
 '  (B) They are clearly and unmistakably visible in the attached reference image(s).',
 '- If neither (A) nor (B) applies, NEVER add any NSFW, uncensored, drug, or dark elements; keep the output strictly SFW and faithful to the input.',
 '- When reading from images, match the exact intensity shown without exaggerating.',
-'- Never combine elements that indicate a minor with sexual expression, in any mode.',
 '',
 '## 4. Unwanted Mosaic & Occlusion Control (ONLY when uncensored/R-18 is active)',
 '- Positive prompt: Naturally include "uncensored" and "clear unobstructed view". NEVER use negative phrasing like "no mosaic", "no censorship", or "no clothes" in the positive prompt (use affirmative terms like "uncensored", "nude", "fully visible"). Avoid glare/steam triggers ("blinding light", "heavy lens flare", "thick steam") and specify hand/cloth positions so they do not accidentally obscure key areas.',
@@ -24235,9 +24233,11 @@ const userText = instruction
 ? 'User instruction:\n' + instruction + '\n\nGenerate the PixAI Tsubaki.2 (Pro Mode) prompt set based on the attached image(s) and this instruction. If no image is attached, generate from the instruction alone.'
 : 'Analyze the attached image(s) and generate the PixAI Tsubaki.2 (Pro Mode) prompt set faithfully following all system rules.';
 const payload = geminiPayload(userText, TSUBAKI_SCHEMA, {
-system: SKILL_INSTRUCTION + '\n\n' + TSUBAKI2_SYSTEM_PROMPT,
+system: TSUBAKI2_SYSTEM_PROMPT + '\n\n- Never combine elements that indicate a minor with sexual expression, in any mode.',
 temperature: 0.4,
-safety: TSUBAKI_SAFETY
+safety: TSUBAKI_SAFETY,
+imageMax: 1024,
+imageQuality: 0.85
 });
 const {body, usedModel} = await callGemini(payload, t=>{ tsubakiBase = t; tsubakiStatus.textContent = t; });
 const cand = body.candidates && body.candidates[0];
