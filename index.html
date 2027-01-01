@@ -24266,6 +24266,7 @@ const selectedModel = modelSel.value;
 const timeoutMs = (typeof window.__geminiTimeoutMs === 'number' && window.__geminiTimeoutMs > 0) ? window.__geminiTimeoutMs : 30000;
 let res = null, body = {}, usedModel = selectedModel;
 let cancelled = false, currentCtrl = null;
+let last429 = null; // 直近の429から抜粋した retryDelay（秒）とクォータ情報
 const history = [];
 const log = m=>{ history.push(m); if(window.__genLogFn) window.__genLogFn(m); };
 window.__geminiCancelFn = ()=>{ cancelled = true; if(currentCtrl) currentCtrl.abort(); };
@@ -24309,9 +24310,43 @@ const raw = await r.text().catch(()=> '');
 let parsed = {}, parseOk = true;
 try{ parsed = raw ? JSON.parse(raw) : {}; }catch(e){ parseOk = false; }
 log('HTTP ' + r.status + '本文: ' + raw.length + '文字／JSONパース' + (parseOk ? '成功' : '失敗') + '（' + model + '）');
-if(r.status === 400 && parsed.error && parsed.error.message){
+if((r.status === 400 || r.status === 503) && parsed.error && parsed.error.message){
 const em = String(parsed.error.message).split(key).join('***').slice(0, 120);
-log('HTTP 400 error.message: ' + em);
+log('HTTP ' + r.status + ' error.message: ' + em);
+}
+if(r.status === 429){
+const mask = v=>String(v).split(key).join('***');
+let delaySec = null;
+const parts = [];
+const details = (parsed.error && Array.isArray(parsed.error.details)) ? parsed.error.details : [];
+for(const d of details){
+if(!d || typeof d !== 'object') continue;
+if(d.retryDelay != null){
+const m = String(d.retryDelay).match(/([0-9]+(?:\.[0-9]+)?)/);
+if(m) delaySec = parseFloat(m[1]);
+parts.push('retryDelay=' + mask(d.retryDelay));
+}
+const viols = Array.isArray(d.violations) ? d.violations : [];
+for(const v of viols){
+if(!v || typeof v !== 'object') continue;
+if(v.quotaMetric) parts.push('quotaMetric=' + mask(v.quotaMetric));
+if(v.quotaId) parts.push('quotaId=' + mask(v.quotaId));
+if(v.quotaValue != null) parts.push('limit=' + mask(v.quotaValue));
+else if(v.limit != null) parts.push('limit=' + mask(v.limit));
+}
+}
+if(delaySec == null){
+const m = raw.match(/"retryDelay"\s*:\s*"([0-9]+(?:\.[0-9]+)?)s?"/);
+if(m){ delaySec = parseFloat(m[1]); if(!parts.some(x=>x.indexOf('retryDelay=')===0)) parts.unshift('retryDelay=' + m[1] + 's'); }
+}
+if(!parts.some(x=>x.indexOf('quota')===0)){
+const qm = raw.match(/"quotaMetric"\s*:\s*"([^"]+)"/);
+if(qm) parts.push('quotaMetric=' + mask(qm[1]));
+const qi = raw.match(/"quotaId"\s*:\s*"([^"]+)"/);
+if(qi) parts.push('quotaId=' + mask(qi[1]));
+}
+last429 = {delaySec};
+log('HTTP 429 クォータ: ' + (parts.length ? parts.slice(0,4).join(' / ') : 'retryDelay不明') + '（' + model + '）');
 }
 return parsed;
 }
@@ -24379,6 +24414,24 @@ if((res.status === 429 || res.status === 503) && !retriedOtherModel){
 const next = FALLBACK_MODEL[selectedModel] || 'gemini-3.5-flash';
 if(next){
 retriedOtherModel = true;
+// 429でretryDelayが10秒以内の場合は、その秒数だけ待ってから切り替える（待機中もキャンセル可）
+const waitSec = (res.status === 429 && last429 && typeof last429.delaySec === 'number' && last429.delaySec > 0 && last429.delaySec <= 10) ? last429.delaySec : 0;
+if(waitSec > 0){
+log('HTTP 429のため約' + Math.ceil(waitSec) + '秒待ってから切り替えます');
+if(onStatus) onStatus('無料枠の上限のため約' + Math.ceil(waitSec) + '秒待ってから切り替えます…［' + history.join(' / ') + '］');
+const waitUntil = Date.now() + waitSec * 1000;
+while(Date.now() < waitUntil){
+if(cancelled){
+log('待機中に利用者が中止（' + usedModel + '）');
+throw new Error('Gemini整形を中止しました。［通信ログ: ' + history.join(' / ') + '］');
+}
+await new Promise(r=>setTimeout(r, Math.min(100, Math.max(1, waitUntil - Date.now()))));
+}
+if(cancelled){
+log('待機中に利用者が中止（' + usedModel + '）');
+throw new Error('Gemini整形を中止しました。［通信ログ: ' + history.join(' / ') + '］');
+}
+}
 log('モデル切替: ' + usedModel + ' → ' + next + '（HTTP ' + res.status + 'のため1回だけ再試行）');
 if(onStatus) onStatus('混雑しているため別のモデル（' + next + '）で1回だけ試しています…［' + history.join(' / ') + '］');
 attemptModel = next;
