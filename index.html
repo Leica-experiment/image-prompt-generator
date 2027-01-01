@@ -401,7 +401,8 @@ function estimateTick(){
 function beginEstimate(from, cap, tau, onTick){
   stopEstimate();
   estimate = {from, cap, tau, start:Date.now(), onTick:onTick||null, timer:null};
-  renderProgress(Math.max(progressValue, from));
+  // 新しい生成の開始時は前回の100%を引き継がず、開始値から表示する
+  renderProgress(from);
   if(estimate.onTick) estimate.onTick(Math.floor(progressValue));
   estimate.timer = setInterval(estimateTick, 250);
 }
