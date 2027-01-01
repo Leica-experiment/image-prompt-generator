@@ -377,7 +377,7 @@ function beginEstimate(from, cap, tau, onTick){
   estimate = {from, cap, tau, start:Date.now(), onTick:onTick||null, timer:null};
   renderProgress(Math.max(progressValue, from));
   if(estimate.onTick) estimate.onTick(Math.floor(progressValue));
-  estimate.timer = setInterval(estimateTick, 150);
+  estimate.timer = setInterval(estimateTick, 250);
 }
 function retargetEstimate(minFrom, cap, tau){
   if(!estimate){ beginEstimate(minFrom, cap, tau); return; }
@@ -409,6 +409,19 @@ window.__setEstimateBase = function(base){
   if(estimate){ estimate.base = base; if(estimate.onTick) estimate.onTick(Math.floor(progressValue)); }
 };
 
+// 添付画像は長辺1600pxまで縮小して保持する（原寸ビットマップを4枚持つと
+// iOS Safariのメモリ上限でタブが落ちるため。エンジンは448px、Geminiは768pxで足りる）
+function shrinkBitmap(src){
+  const w = src.width || src.naturalWidth, h = src.height || src.naturalHeight;
+  const MAX = 1600;
+  if(!w || !h || Math.max(w,h) <= MAX) return src;
+  const scale = MAX / Math.max(w,h);
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(w*scale)); c.height = Math.max(1, Math.round(h*scale));
+  c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+  if(src.close) try{ src.close(); }catch(e){}
+  return c;
+}
 async function addFiles(fileList){
   const files = [...fileList].filter(f => f.type.startsWith('image/'));
   if(!files.length) return;
@@ -416,13 +429,13 @@ async function addFiles(fileList){
     if(images.length >= 4){ setStatus('添付できるのは4枚までです。'); break; }
     const url = URL.createObjectURL(f);
     try{
-      const bitmap = await createImageBitmap(f);
+      const bitmap = shrinkBitmap(await createImageBitmap(f));
       images.push({file:f, url, bitmap});
     }catch(e){
       // HEIC等、ブラウザが直接読めない形式は img 経由で試す
       const img = new Image();
       await new Promise((res, rej)=>{ img.onload=res; img.onerror=rej; img.src=url; });
-      images.push({file:f, url, bitmap:img});
+      images.push({file:f, url, bitmap:shrinkBitmap(img)});
     }
   }
   renderPreviews();
@@ -436,7 +449,7 @@ function renderPreviews(){
     const img = document.createElement('img'); img.src = im.url; img.alt = '添付画像' + (i+1);
     const no = document.createElement('span'); no.className='no'; no.textContent = (i+1) + '枚目';
     const rm = document.createElement('button'); rm.className='rm'; rm.textContent='×'; rm.title='削除';
-    rm.onclick = ev => { ev.stopPropagation(); URL.revokeObjectURL(im.url); images.splice(i,1); renderPreviews();
+    rm.onclick = ev => { ev.stopPropagation(); URL.revokeObjectURL(im.url); if(im.bitmap && im.bitmap.close) try{ im.bitmap.close(); }catch(e){} images.splice(i,1); renderPreviews();
       setStatus(images.length ? images.length + '枚添付中。' : ''); };
     d.append(img, no, rm); previews.append(d);
   });
@@ -500,8 +513,10 @@ async function fetchModelBytes(){
   }
   const modelBytes = new Uint8Array(done);
   let off = 0; for(const part of parts){ modelBytes.set(part, off); off += part.length; }
+  parts.length = 0; // 結合前の断片を早めに解放する（約100MB分の二重保持を避ける）
   if(cache){
-    try{ await cache.put(cacheKey, new Response(modelBytes.slice().buffer)); }catch(e){}
+    // slice()で約100MBのコピーを作らない
+    try{ await cache.put(cacheKey, new Response(modelBytes)); }catch(e){}
   }
   setProgress(null);
   return modelBytes;
@@ -526,7 +541,10 @@ async function loadSession(){
   ort.env.wasm.numThreads = 1;
   const modelBytes = await fetchModelBytes();
   const providers = [];
-  if('gpu' in navigator) providers.push('webgpu');
+  // iOS SafariではWebGPU実行がメモリ圧迫・タブ落ちの要因になりやすいためWASMに固定する
+  const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent)
+    || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if(!isIOS && 'gpu' in navigator) providers.push('webgpu');
   providers.push('wasm');
   try{
     session = await ort.InferenceSession.create(modelBytes, { executionProviders: providers });
@@ -1979,6 +1997,8 @@ async function analyzeOne(bitmap, threshold){
     const d = out.output.data;
     if(!scores) scores = new Float32Array(d);
     else for(let i=0;i<d.length;i++) scores[i] += d[i];
+    if(tensor.dispose) try{ tensor.dispose(); }catch(e){}
+    if(out.output.dispose) try{ out.output.dispose(); }catch(e){}
   }
   for(let i=0;i<scores.length;i++) scores[i] /= variants.length;
   const rating = [], character = [], general = [], characterAll = [];
@@ -23935,19 +23955,24 @@ if(!/^[A-Za-z0-9._\-~]+$/.test(k)) return 'キーに使えない文字が含ま�
 return '';
 }
 function refresh(){
+// 600ms間隔で呼ばれるため、変化があるときだけDOMへ書く
 const hasKey =!!currentKey();
-let saved = false;
-try{ saved =!!localStorage.getItem(KEY_STORE);}catch(e){}
-keyState.textContent = hasKey
-? (saved && localStorage.getItem(KEY_STORE) === currentKey()
+let savedKey = null;
+try{ savedKey = localStorage.getItem(KEY_STORE);}catch(e){}
+const ks = hasKey
+? (savedKey === currentKey()
 ? 'キーはこの端末に保存されています。'
 : 'キーが入力されています。「保存」を押すとこの端末に保存されます。')
 : 'キーは未入力です。';
-tsubakiBtn.disabled = tsubakiRunning ||!hasKey || (!images.length && !tsubakiInstr.value.trim());
-tsubakiBtn.textContent = tsubakiRunning? 'Tsubaki.2 Proで生成中…': 'Tsubaki.2 Proで生成（Gemini）';
+if(keyState.textContent !== ks) keyState.textContent = ks;
+const dis = tsubakiRunning ||!hasKey || (!images.length && !tsubakiInstr.value.trim());
+if(tsubakiBtn.disabled !== dis) tsubakiBtn.disabled = dis;
+const bt = tsubakiRunning? 'Tsubaki.2 Proで生成中…': 'Tsubaki.2 Proで生成（Gemini）';
+if(tsubakiBtn.textContent !== bt) tsubakiBtn.textContent = bt;
 if(!status.dataset.keep){
-status.textContent =!hasKey? 'APIキーを入力すると、全生成でGemini整形が標準になります。': '';
-status.classList.remove('err');
+const st =!hasKey? 'APIキーを入力すると、全生成でGemini整形が標準になります。': '';
+if(status.textContent !== st) status.textContent = st;
+if(status.classList.contains('err')) status.classList.remove('err');
 }
 }
 keyInput.addEventListener('input', ()=>{ delete status.dataset.keep; refresh();});
