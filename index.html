@@ -24301,10 +24301,14 @@ if(window.__setCancelVisible) window.__setCancelVisible(true);
 async function sendOnce(url, headers, payload){
 const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
 currentCtrl = ctrl;
-const timer = ctrl ? setTimeout(()=>ctrl.abort(), timeoutMs) : null;
+let settled = false;
+const timer = ctrl ? setTimeout(()=>{ if(!settled) ctrl.abort(); }, timeoutMs) : null;
 try{
-return await fetch(url, {method:'POST', headers, body: payload, signal: ctrl ? ctrl.signal : undefined});
+const r = await fetch(url, {method:'POST', headers, body: payload, signal: ctrl ? ctrl.signal : undefined});
+settled = true;
+return r;
 }catch(err){
+settled = true;
 if(err && (err.name === 'AbortError' || err.name === 'TimeoutError')){
 if(cancelled){
 const ce = new Error('Gemini整形を中止しました。');
@@ -24382,7 +24386,7 @@ let attemptModel = selectedModel;
 let retriedOtherModel = false;
 for(;;){
 usedModel = attemptModel;
-log('Geminiへ送信: モデル ' + usedModel + '／' + (meta.first ? 'first（先出し）' : 'refine（整形）') + '／添付画像' + (typeof meta.imageCount === 'number' ? meta.imageCount : images.length) + '枚／タイムアウト' + Math.round(timeoutMs/1000) + '秒');
+log('Geminiへ送信: モデル ' + usedModel + '／' + (meta.first ? 'first（先出し）' : 'refine（整形）') + '／添付画像' + (typeof meta.imageCount === 'number' ? meta.imageCount : images.length) + '枚／応答上限' + Math.round(timeoutMs/1000) + '秒');
 // モデル系列に合った思考設定だけを付ける（元payloadは書き換えない）
 let sendObj = JSON.parse(JSON.stringify(payloadObj));
 const tc = thinkingConfigFor(usedModel);
@@ -24421,7 +24425,7 @@ log('利用者が中止（' + usedModel + '）');
 throw new Error('Gemini整形を中止しました。［通信ログ: ' + history.join(' / ') + '］');
 }
 if(err && err.name === 'GeminiTimeout'){
-log('タイムアウト（' + usedModel + '、' + Math.round(timeoutMs/1000) + '秒）');
+log('タイムアウト発生（' + usedModel + '、' + Math.round(timeoutMs/1000) + '秒）');
 if(!retriedOtherModel){
 const next = fallbackFor('timeout');
 retriedOtherModel = true;
@@ -24430,7 +24434,7 @@ if(onStatus) onStatus('応答が遅いため別のモデル（' + next + '）で
 attemptModel = next;
 continue;
 }
-log('切替先でもタイムアウトのため整形を打ち切り（' + usedModel + '）');
+log('切替先でもタイムアウト発生のため整形を打ち切り（' + usedModel + '）');
 throw new Error('Geminiの応答が2モデルとも' + Math.round(timeoutMs/1000) + '秒以内に返ってきませんでした。少し待ってからもう一度試してください。［通信ログ: ' + history.join(' / ') + '］');
 }
 throw err;
