@@ -25113,6 +25113,17 @@ refresh();
   var currentCat = '背景';
   var bar = document.getElementById('fixCatBar');
   var search = document.getElementById('fixCatSearch');
+  /* 手で閉じたグループは、再描画やカテゴリ再適用で勝手に開き直さない */
+  var closedByUser = {};
+  document.addEventListener('click', function(e){
+    var sum = e.target && e.target.closest
+      ? e.target.closest('#suggestBox summary, #lineartBox summary') : null;
+    if(!sum) return;
+    var det = sum.parentElement;
+    var box = det.closest('#suggestBox, #lineartBox');
+    var key = (box ? box.id : '') + ':' + (det.dataset.title || '');
+    if(det.open) closedByUser[key] = true; else delete closedByUser[key];
+  }, true);
   function catOf(title){
     for(var i=0;i<CATS.length;i++){
       if(CATS[i][1] && CATS[i][1].test(title)) return CATS[i][0];
@@ -25134,18 +25145,38 @@ refresh();
       var box = document.getElementById(boxId);
       if(!box) return;
       var anyVisible = false;
+      /* 2027-01-02 UI整理: カテゴリ内の全グループを開くと線画・画風で
+         約16万pxまで伸びるため、開くのは各ボックス先頭の基本グループと
+         選択中チップのあるグループ、手で開いた記憶のあるグループだけにする。
+         他は見出し（件数・選択数つき）だけ並べ、必要なものだけ開ける形にする */
+      var firstMatch = null;
       box.querySelectorAll('details.seriesFold:not(.groupParent)').forEach(function(det){
         if(q){ if(det.style.display !== 'none') anyVisible = true; return; }
         var match = catOf(det.dataset.title || '') === currentCat;
         det.style.display = match ? '' : 'none';
-        if(match){ det.open = true; anyVisible = true; }
+        if(match){
+          anyVisible = true;
+          if(!firstMatch) firstMatch = det;
+          det.open = !closedByUser[boxId + ':' + (det.dataset.title || '')]
+            && (det === firstMatch
+              || det.dataset.wasOpen === '1'
+              || !!det.querySelector('button.chip.on'));
+        }
       });
       box.querySelectorAll('details.groupParent').forEach(function(parent){
         var childVisible = Array.prototype.some.call(
           parent.querySelectorAll('details.seriesFold'),
           function(d){ return d.style.display !== 'none'; });
         parent.style.display = childVisible ? '' : 'none';
-        if(childVisible && !q) parent.open = true;
+        if(childVisible && !q){
+          parent.open = !closedByUser[boxId + ':' + (parent.dataset.title || '')]
+            && (parent.dataset.wasOpen === '1'
+            || !!parent.querySelector('button.chip.on')
+            || Array.prototype.some.call(
+                 parent.querySelectorAll('details.seriesFold'),
+                 function(d){ return d.open && d.style.display !== 'none'
+                   && d.dataset.wasOpen === '1'; }));
+        }
       });
       /* ウィザードへ移動中は表示を変えない */
       if(box.closest('#rtabPanel-fix')) box.style.display = anyVisible ? '' : 'none';
@@ -25186,6 +25217,7 @@ refresh();
     if(el) mo.observe(el, {childList:true});
   });
   window.__resetFixCategory = function(){
+    closedByUser = {};
     currentCat = '背景';
     if(bar) bar.querySelectorAll('button').forEach(function(x){
       x.classList.toggle('on', x.dataset.cat === currentCat);
